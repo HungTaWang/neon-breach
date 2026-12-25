@@ -549,7 +549,7 @@ public sealed class GameWorld
         float dist = MathF.Sqrt((dx * dx) + (dy * dy));
         if (dist > 1f && dist < 500f)
         {
-          float speed = drone.Kind == EnemyKind.Gunship ? 375f : 340f;
+          float speed = drone.Kind == EnemyKind.Gunship ? 560f : 510f;
           float spawnX = drone.Bounds.CenterX + (drone.Facing * (drone.Width * 0.42f));
           float spawnY = drone.Kind == EnemyKind.Trooper ? drone.Y + 18f : drone.Bounds.CenterY + 6f;
           _projectiles.Add(new Projectile
@@ -559,7 +559,7 @@ public sealed class GameWorld
             Vx = (dx / dist) * speed,
             Vy = (dy / dist) * speed,
           });
-          drone.FireCooldown = drone.Kind == EnemyKind.Gunship ? 1.45f : 1.70f;
+          drone.FireCooldown = drone.Kind == EnemyKind.Gunship ? 1.25f : 1.45f;
           drone.MuzzleFlashTimer = 0.12f;
           _frameEvents.Add(GameEventType.EnemyFired);
         }
@@ -711,7 +711,7 @@ public sealed class GameWorld
     if (drone.MeleeStrikeTimer > 0f)
     {
       drone.MeleeStrikeTimer = MathF.Max(0f, drone.MeleeStrikeTimer - worldDt);
-      drone.X = Math.Clamp(drone.X + (drone.Facing * 170f * worldDt), drone.PatrolMinX, drone.PatrolMaxX);
+      drone.X = Math.Clamp(drone.X + (drone.Facing * 235f * worldDt), drone.PatrolMinX, drone.PatrolMaxX);
       drone.PatrolDir = drone.Facing;
       return;
     }

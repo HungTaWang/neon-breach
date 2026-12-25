@@ -210,16 +210,14 @@ internal sealed class NeonRenderer : IDisposable
         Raylib.EndBlendMode();
       }
 
-      // Identical-width floating health bar above every enemy (melee Bladers carry 4 segments vs ranged 2)
-      const int barW = 36;
-      const int barH = 4;
+      // Identical-width flat crimson health bar above every enemy (melee Bladers carry 4 segments vs ranged 2)
+      const int barW = 38;
+      const int barH = 2;
       int barX = (int)(d.Bounds.CenterX - (barW * 0.5f));
-      int barY = (int)(d.Y - 12f);
+      int barY = (int)(d.Y - 10f);
       float hpRatio = Math.Clamp(d.Health / (float)Math.Max(1, d.MaxHealth), 0f, 1f);
       int fillW = (int)MathF.Round(barW * hpRatio);
-      Color fillColor = d.Kind == EnemyKind.Blader
-          ? new Color(255, 58, 92, 242)
-          : new Color(255, 118, 48, 238);
+      Color fillColor = RenderPalette.SurgicalCrimson;
 
       Raylib.DrawRectangle(barX - 1, barY - 1, barW + 2, barH + 2, new Color(8, 12, 20, 225));
       Raylib.DrawRectangle(barX, barY, barW, barH, new Color(28, 34, 46, 230));
