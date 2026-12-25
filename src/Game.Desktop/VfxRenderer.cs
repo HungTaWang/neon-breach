@@ -467,20 +467,27 @@ internal sealed class VfxRenderer : IDisposable
 
   private void DrawBladerCombatVfx(EnemyDrone d, float clock)
   {
-    // Persistent heated crimson edge glint along held cyber-katana
-    Vector2 edgePos = new(d.Bounds.CenterX + (d.Facing * 20f), d.Y + 12f);
-    float edgeAngle = d.Facing > 0 ? 35f : 145f;
-    float pulse = 0.78f + (0.22f * MathF.Sin((clock * 10f) + d.PatrolMinX));
-    RenderPalette.DrawOpticalFlare(_flareTex, edgePos, 36f, 4.5f, edgeAngle, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.50f * pulse));
+    // Unmistakable persistent glowing thermal crimson odachi blade aligned to sprite posture
+    Vector2 hiltPos = new(d.Bounds.CenterX + (d.Facing * 14f), d.Y + 6f);
+    Vector2 tipPos = new(d.Bounds.CenterX + (d.Facing * 33f), d.Y - 9f);
+    Vector2 bladeMid = (hiltPos + tipPos) * 0.5f;
+    float edgeAngle = d.Facing > 0 ? -38f : -142f;
+    float pulse = 0.82f + (0.18f * MathF.Sin((clock * 10f) + d.PatrolMinX));
+
+    Raylib.DrawLineEx(hiltPos, tipPos, 4.2f, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.55f * pulse));
+    Raylib.DrawLineEx(hiltPos, tipPos, 1.6f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.85f * pulse));
+    RenderPalette.DrawOpticalFlare(_flareTex, bladeMid, 54f, 8.5f, edgeAngle, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.78f * pulse));
+    RenderPalette.DrawOpticalGlow(_glowTex, tipPos, 10f, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.65f * pulse));
 
     if (d.IsWindingUpMelee)
     {
       float charge = 1f - Math.Clamp(d.MeleeWindupTimer / GameConfig.BladerWindupDuration, 0f, 1f);
       Vector2 visorPos = new(d.Bounds.CenterX + (d.Facing * 6f), d.Y + 9f);
-      float flareScale = 0.55f + (charge * 0.85f);
-      RenderPalette.DrawOpticalGlow(_glowTex, visorPos, 20f * flareScale, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.45f + (charge * 0.45f)));
-      RenderPalette.DrawOpticalFlare(_flareTex, visorPos, 86f * flareScale, 7f * flareScale, 0f, RenderPalette.WithAlpha(RenderPalette.CyberGold, 0.40f + (charge * 0.55f)));
-      RenderPalette.DrawOpticalFlare(_flareTex, visorPos, 48f * flareScale, 4.5f, 90f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.35f + (charge * 0.60f)));
+      float flareScale = 0.65f + (charge * 0.95f);
+      RenderPalette.DrawOpticalGlow(_glowTex, bladeMid, 24f * flareScale, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.58f + (charge * 0.35f)));
+      RenderPalette.DrawOpticalGlow(_glowTex, visorPos, 18f * flareScale, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.45f + (charge * 0.45f)));
+      RenderPalette.DrawOpticalFlare(_flareTex, visorPos, 94f * flareScale, 7.5f * flareScale, 0f, RenderPalette.WithAlpha(RenderPalette.CyberGold, 0.45f + (charge * 0.52f)));
+      RenderPalette.DrawOpticalFlare(_flareTex, visorPos, 54f * flareScale, 4.5f, 90f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.40f + (charge * 0.58f)));
       return;
     }
 
@@ -491,9 +498,9 @@ internal sealed class VfxRenderer : IDisposable
       float cy = d.Bounds.CenterY - 2f;
       float headEase = 1f - MathF.Pow(1f - t, 2.8f);
       float tailEase = MathF.Pow(t, 1.8f);
-      float headDeg = -112f + (headEase * 204f);
-      float tailDeg = -126f + (tailEase * 110f);
-      float maxThick = 24f * (1f - (t * 0.28f));
+      float headDeg = -114f + (headEase * 208f);
+      float tailDeg = -128f + (tailEase * 112f);
+      float maxThick = 30f * (1f - (t * 0.26f));
 
       Raylib.SetShaderValue(_slashShader, _locSlashProgress, t, ShaderUniformDataType.Float);
       Raylib.SetShaderValue(_slashShader, _locSlashTime, clock + 1.7f, ShaderUniformDataType.Float);
@@ -504,7 +511,7 @@ internal sealed class VfxRenderer : IDisposable
       Rlgl.SetTexture(_whiteTex.Id);
       Rlgl.Begin((int)DrawMode.Triangles);
       Rlgl.Color4ub(255, 255, 255, 255);
-      Vector2 peakPos = EmitSlashArcRibbon(cx, cy, d.Facing, tailDeg, headDeg, baseRadius: 34f, maxThick, segments: 20, out _);
+      Vector2 peakPos = EmitSlashArcRibbon(cx, cy, d.Facing, tailDeg, headDeg, baseRadius: 42f, maxThick, segments: 22, out _);
       Rlgl.End();
       Rlgl.DrawRenderBatchActive();
       Rlgl.SetTexture(0);
@@ -514,8 +521,8 @@ internal sealed class VfxRenderer : IDisposable
       SetSlashPalette(RenderPalette.CryoCyan, RenderPalette.NeonHotPink);
 
       float fade = 1f - (t * 0.45f);
-      RenderPalette.DrawOpticalGlow(_glowTex, peakPos, 22f * fade, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.72f * fade));
-      RenderPalette.DrawOpticalFlare(_flareTex, peakPos, 84f * fade, 7f * fade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.85f * fade));
+      RenderPalette.DrawOpticalGlow(_glowTex, peakPos, 26f * fade, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.78f * fade));
+      RenderPalette.DrawOpticalFlare(_flareTex, peakPos, 96f * fade, 8f * fade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.90f * fade));
     }
   }
 
