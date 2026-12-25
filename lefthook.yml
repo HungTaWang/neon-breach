@@ -1,0 +1,14 @@
+# Git hooks managed by lefthook (https://github.com/evilmartians/lefthook)
+# Install once per repo: npx lefthook install
+
+pre-commit:
+  parallel: true
+  commands:
+    dotnet-format:
+      glob: "*.cs"
+      run: dotnet format NeonBreach.sln --verify-no-changes
+
+commit-msg:
+  commands:
+    commitlint:
+      run: npx --no -- commitlint --edit {1}

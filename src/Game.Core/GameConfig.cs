@@ -1,0 +1,43 @@
+namespace Game.Core;
+
+/// <summary>Tunable simulation constants for Neon Breach.</summary>
+public static class GameConfig
+{
+  public const float FixedDeltaTime = 1f / 60f;
+
+  // Player dimensions & movement
+  public const float PlayerWidth = 28f;
+  public const float PlayerHeight = 48f;
+  public const float MoveSpeed = 370f;
+  public const float GroundAcceleration = 2800f;
+  public const float AirAcceleration = 1900f;
+  public const float Gravity = 1720f;
+  public const float MaxFallSpeed = 920f;
+  public const float WallSlideMaxSpeed = 180f;
+  public const float JumpVelocity = -640f;
+  public const float WallJumpHorizontalSpeed = 410f;
+  public const float CoyoteDuration = 0.10f;
+  public const float JumpBufferDuration = 0.12f;
+
+  // Dash
+  public const float DashSpeed = 860f;
+  public const float DashDuration = 0.16f;
+  public const float DashCooldown = 0.55f;
+
+  // Combat & Parry
+  public const float SlashDuration = 0.16f;
+  public const float SlashCooldown = 0.24f;
+  public const float SlashRangeX = 68f;
+  public const float SlashRangeY = 54f;
+  public const float HitStopDuration = 0.055f;
+
+  // Breach Time & Quickhacks
+  public const float BreachTimeScale = 0.20f;
+  public const float MaxRam = 8f;
+  public const float RamRegenPerSecond = 1.45f;
+  public const float BreachDrainPerSecond = 1.6f;
+  public const int ShortCircuitCost = 2;
+  public const int OverloadCost = 3;
+  public const float HackRange = 460f;
+  public const float OverloadExplosionRadius = 210f;
+}

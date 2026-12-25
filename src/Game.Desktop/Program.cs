@@ -1,0 +1,91 @@
+using Game.Core;
+using Raylib_cs;
+
+namespace Game.Desktop;
+
+internal static class Program
+{
+  private static void Main()
+  {
+    Raylib.SetConfigFlags(ConfigFlags.VSyncHint | ConfigFlags.ResizableWindow);
+    Raylib.InitWindow(1280, 720, "NEON BREACH");
+    Raylib.SetTargetFPS(60);
+
+    using var audio = new SynthAudio();
+    var renderer = new NeonRenderer();
+    var world = new GameWorld();
+    var saveStore = new SaveStore();
+    var save = saveStore.Load();
+    bool recordedOutcome = false;
+    float accumulator = 0f;
+
+    while (!Raylib.WindowShouldClose())
+    {
+      if (Raylib.IsKeyPressed(KeyboardKey.F11) ||
+          ((Raylib.IsKeyDown(KeyboardKey.LeftAlt) || Raylib.IsKeyDown(KeyboardKey.RightAlt)) &&
+           Raylib.IsKeyPressed(KeyboardKey.Enter)))
+      {
+        Raylib.ToggleBorderlessWindowed();
+      }
+
+      float frameDt = MathF.Min(Raylib.GetFrameTime(), 0.05f);
+      renderer.UpdateEffects(frameDt);
+
+      var input = ReadInput();
+      if (input.RestartPressed)
+      {
+        world.Reset();
+        recordedOutcome = false;
+        accumulator = 0f;
+      }
+      else
+      {
+        accumulator += frameDt;
+        while (accumulator >= GameConfig.FixedDeltaTime)
+        {
+          world.Step(GameConfig.FixedDeltaTime, input);
+          audio.PlayEvents(world.FrameEvents);
+          accumulator -= GameConfig.FixedDeltaTime;
+
+          // Consume edge-triggered inputs only on the first fixed step of a render frame
+          input = input with
+          {
+            JumpPressed = false,
+            DashPressed = false,
+            AttackPressed = false,
+            ShortCircuitPressed = false,
+            OverloadPressed = false,
+            RestartPressed = false,
+          };
+        }
+      }
+
+      if (world.Status == RunStatus.Victory && !recordedOutcome)
+      {
+        save = saveStore.RecordVictory(world.ElapsedSeconds, world.ComputeRank(), world.Score);
+        recordedOutcome = true;
+      }
+
+      renderer.Render(world, save, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+    }
+
+    Raylib.CloseWindow();
+  }
+
+  private static InputState ReadInput()
+  {
+    float moveX = 0f;
+    if (Raylib.IsKeyDown(KeyboardKey.A) || Raylib.IsKeyDown(KeyboardKey.Left)) moveX -= 1f;
+    if (Raylib.IsKeyDown(KeyboardKey.D) || Raylib.IsKeyDown(KeyboardKey.Right)) moveX += 1f;
+
+    return new InputState(
+        MoveX: moveX,
+        JumpPressed: Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.W) || Raylib.IsKeyPressed(KeyboardKey.Up),
+        DashPressed: Raylib.IsKeyPressed(KeyboardKey.LeftShift) || Raylib.IsKeyPressed(KeyboardKey.K),
+        AttackPressed: Raylib.IsKeyPressed(KeyboardKey.J) || Raylib.IsMouseButtonPressed(MouseButton.Left),
+        BreachHeld: Raylib.IsKeyDown(KeyboardKey.E) || Raylib.IsMouseButtonDown(MouseButton.Right),
+        ShortCircuitPressed: Raylib.IsKeyPressed(KeyboardKey.One),
+        OverloadPressed: Raylib.IsKeyPressed(KeyboardKey.Two),
+        RestartPressed: Raylib.IsKeyPressed(KeyboardKey.R));
+  }
+}

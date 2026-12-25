@@ -1,0 +1,25 @@
+# Build outputs
+bin/
+obj/
+publish/
+artifacts/
+TestResults/
+
+# IDE / OS
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Scratch / logs / local data
+scratch/
+*.log
+*.db
+*.sqlite3
+.env
+.env.*
+!.env.example

@@ -1,0 +1,127 @@
+using Game.Core;
+
+namespace Game.Core.Tests;
+
+public sealed class GameWorldTests
+{
+  private static InputState Idle => new(0f, false, false, false, false, false, false, false);
+
+  private static SectorLayout CreateFlatArena(params EnemyDrone[] drones) =>
+      new(
+          SpawnX: 100f,
+          SpawnY: 352f,
+          PitDeathY: 700f,
+          Platforms: [new Platform(0f, 400f, 900f, 100f, PlatformKind.Rooftop)],
+          Signs: [new NeonSign("Rose Bar", 240f, 320f, 120f, 40f, "#ff2a6d")],
+          Drones: drones);
+
+  [Fact]
+  public void PlayerMovesAndDoubleJumpsReliably()
+  {
+    var world = new GameWorld(CreateFlatArena());
+    for (int i = 0; i < 10; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+
+    Assert.True(world.Player.Grounded);
+    float startY = world.Player.Y;
+
+    world.Step(GameConfig.FixedDeltaTime, Idle with { JumpPressed = true });
+    for (int i = 0; i < 8; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+    float apexOne = world.Player.Y;
+    Assert.True(apexOne < startY);
+
+    // Trigger air double jump
+    world.Step(GameConfig.FixedDeltaTime, Idle with { JumpPressed = true });
+    Assert.Equal(0, world.Player.AirJumpsRemaining);
+    Assert.True(world.Player.Vy < 0f);
+  }
+
+  [Fact]
+  public void DashGrantsInvulnerabilityAndSpawnsAfterimages()
+  {
+    var world = new GameWorld(CreateFlatArena());
+    for (int i = 0; i < 5; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+
+    world.Step(GameConfig.FixedDeltaTime, Idle with { DashPressed = true });
+    Assert.True(world.Player.IsDashing);
+    Assert.True(world.Player.IsInvulnerable);
+    Assert.True(world.Player.Vx > GameConfig.MoveSpeed);
+
+    for (int i = 0; i < 4; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+    Assert.NotEmpty(world.Afterimages);
+  }
+
+  [Fact]
+  public void KatanaSlashParriesIncomingProjectileIntoDrone()
+  {
+    var drone = new EnemyDrone(200f, 360f, 200f, 200f);
+    var world = new GameWorld(CreateFlatArena(drone));
+    for (int i = 0; i < 5; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+
+    // Let drone fire toward stationary player at X=100
+    for (int i = 0; i < 90 && world.Projectiles.Count == 0; i++)
+    {
+      world.Step(GameConfig.FixedDeltaTime, Idle);
+    }
+    Assert.NotEmpty(world.Projectiles);
+
+    // Step until projectile reaches player's slash range, then attack
+    for (int i = 0; i < 40 && world.Parries == 0; i++)
+    {
+      var proj = world.Projectiles[0];
+      bool inSlashWindow = MathF.Abs(proj.X - world.Player.Bounds.Right) < 42f;
+      world.Step(GameConfig.FixedDeltaTime, Idle with { AttackPressed = inSlashWindow });
+    }
+
+    Assert.Equal(1, world.Parries);
+
+    // Advance simulation so reflected projectile hits the drone
+    for (int i = 0; i < 30; i++)
+    {
+      world.Step(GameConfig.FixedDeltaTime, Idle);
+    }
+    Assert.False(drone.Alive);
+  }
+
+  [Fact]
+  public void BreachTimeSlowsWorldAndOverloadQuickhackDestroysNearbyDrones()
+  {
+    var nearDrone = new EnemyDrone(260f, 340f, 260f, 260f);
+    var farDrone = new EnemyDrone(800f, 340f, 800f, 800f);
+    var world = new GameWorld(CreateFlatArena(nearDrone, farDrone));
+
+    float beforeRam = world.Player.Ram;
+    world.Step(GameConfig.FixedDeltaTime, Idle with { BreachHeld = true, OverloadPressed = true });
+
+    Assert.True(world.Player.BreachActive);
+    Assert.Equal(GameConfig.BreachTimeScale, world.TimeScale);
+    Assert.True(world.Player.Ram < beforeRam);
+    Assert.False(nearDrone.Alive);
+    Assert.True(farDrone.Alive);
+    Assert.Contains(GameEventType.QuickhackOverload, world.FrameEvents);
+  }
+
+  [Fact]
+  public void SaveStorePersistsBestClearTimeAndHandlesMissingFile()
+  {
+    var tempFile = Path.Combine(Path.GetTempPath(), $"neon_breach_test_{Guid.NewGuid():N}.json");
+    try
+    {
+      var store = new SaveStore(tempFile);
+      var initial = store.Load();
+      Assert.Null(initial.BestTimeSeconds);
+      Assert.Equal(0, initial.RunsCompleted);
+
+      store.RecordVictory(42.5f, "A", 1200);
+      var updated = store.RecordVictory(31.2f, "S", 1850);
+
+      Assert.Equal(2, updated.RunsCompleted);
+      Assert.Equal(31.2f, updated.BestTimeSeconds);
+      Assert.Equal("S", updated.BestRank);
+      Assert.Equal(1850, updated.HighScore);
+    }
+    finally
+    {
+      if (File.Exists(tempFile)) File.Delete(tempFile);
+    }
+  }
+}

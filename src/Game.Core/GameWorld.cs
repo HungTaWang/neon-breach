@@ -1,0 +1,600 @@
+namespace Game.Core;
+
+public enum RunStatus
+{
+  Playing,
+  Victory,
+  Defeated,
+}
+
+/// <summary>Pure deterministic game simulation for a Sector run.</summary>
+public sealed class GameWorld
+{
+  private readonly List<Platform> _platforms = [];
+  private readonly List<NeonSign> _signs = [];
+  private readonly List<EnemyDrone> _drones = [];
+  private readonly List<Projectile> _projectiles = [];
+  private readonly List<Afterimage> _afterimages = [];
+  private readonly List<GameEventType> _frameEvents = [];
+
+  private float _spawnX;
+  private float _spawnY;
+  private float _pitDeathY;
+  private float _afterimageSpawnTimer;
+
+  public GameWorld(SectorLayout? layout = null)
+  {
+    Load(layout ?? SectorFactory.CreateSector01());
+  }
+
+  public PlayerState Player { get; } = new();
+  public IReadOnlyList<Platform> Platforms => _platforms;
+  public IReadOnlyList<NeonSign> Signs => _signs;
+  public IReadOnlyList<EnemyDrone> Drones => _drones;
+  public IReadOnlyList<Projectile> Projectiles => _projectiles;
+  public IReadOnlyList<Afterimage> Afterimages => _afterimages;
+  public IReadOnlyList<GameEventType> FrameEvents => _frameEvents;
+
+  public RunStatus Status { get; private set; } = RunStatus.Playing;
+  public float ElapsedSeconds { get; private set; }
+  public float HitStopTimer { get; private set; }
+  public float CameraShakeTimer { get; private set; }
+  public int Score { get; private set; }
+  public int Parries { get; private set; }
+  public int Hacks { get; private set; }
+  public float TimeScale => Player.BreachActive ? GameConfig.BreachTimeScale : 1f;
+
+  public void Load(SectorLayout layout)
+  {
+    _platforms.Clear();
+    _platforms.AddRange(layout.Platforms);
+    _signs.Clear();
+    _signs.AddRange(layout.Signs);
+    _drones.Clear();
+    _drones.AddRange(layout.Drones);
+    _projectiles.Clear();
+    _afterimages.Clear();
+    _frameEvents.Clear();
+
+    _spawnX = layout.SpawnX;
+    _spawnY = layout.SpawnY;
+    _pitDeathY = layout.PitDeathY;
+
+    Player.X = _spawnX;
+    Player.Y = _spawnY;
+    Player.Vx = 0f;
+    Player.Vy = 0f;
+    Player.Facing = 1;
+    Player.Grounded = false;
+    Player.WallContactDir = 0;
+    Player.CoyoteTimer = 0f;
+    Player.JumpBufferTimer = 0f;
+    Player.AirJumpsRemaining = 1;
+    Player.DashTimer = 0f;
+    Player.DashCooldown = 0f;
+    Player.InvulnerableTimer = 0f;
+    Player.SlashTimer = 0f;
+    Player.SlashCooldown = 0f;
+    Player.BreachActive = false;
+    Player.Ram = GameConfig.MaxRam;
+    Player.Health = 3;
+
+    Status = RunStatus.Playing;
+    ElapsedSeconds = 0f;
+    HitStopTimer = 0f;
+    CameraShakeTimer = 0f;
+    Score = 0;
+    Parries = 0;
+    Hacks = 0;
+  }
+
+  public void Reset() => Load(SectorFactory.CreateSector01());
+
+  public string ComputeRank()
+  {
+    if (Status != RunStatus.Victory) return "-";
+    if (ElapsedSeconds <= 35f && Player.Health == 3) return "S";
+    if (ElapsedSeconds <= 55f) return "A";
+    return "B";
+  }
+
+  public NeonSign? FindNearestHackableSign(float maxDistance = GameConfig.HackRange)
+  {
+    NeonSign? best = null;
+    float bestDistSq = maxDistance * maxDistance;
+    var playerRect = Player.Bounds;
+
+    foreach (var sign in _signs)
+    {
+      if (sign.Overloaded) continue;
+      float dx = sign.Bounds.CenterX - playerRect.CenterX;
+      float dy = sign.Bounds.CenterY - playerRect.CenterY;
+      float distSq = (dx * dx) + (dy * dy);
+      if (distSq <= bestDistSq)
+      {
+        bestDistSq = distSq;
+        best = sign;
+      }
+    }
+
+    return best;
+  }
+
+  public EnemyDrone? FindNearestHackableDrone(float maxDistance = GameConfig.HackRange)
+  {
+    EnemyDrone? best = null;
+    float bestDistSq = maxDistance * maxDistance;
+    var playerRect = Player.Bounds;
+
+    foreach (var drone in _drones)
+    {
+      if (!drone.Alive) continue;
+      float dx = drone.Bounds.CenterX - playerRect.CenterX;
+      float dy = drone.Bounds.CenterY - playerRect.CenterY;
+      float distSq = (dx * dx) + (dy * dy);
+      if (distSq <= bestDistSq)
+      {
+        bestDistSq = distSq;
+        best = drone;
+      }
+    }
+
+    return best;
+  }
+
+  public void Step(float dt, InputState input)
+  {
+    _frameEvents.Clear();
+
+    if (input.RestartPressed)
+    {
+      Reset();
+      return;
+    }
+
+    if (Status != RunStatus.Playing) return;
+
+    if (CameraShakeTimer > 0f)
+    {
+      CameraShakeTimer = MathF.Max(0f, CameraShakeTimer - dt);
+    }
+
+    UpdateAfterimages(dt);
+    UpdateSignFlashes(dt);
+
+    if (HitStopTimer > 0f)
+    {
+      HitStopTimer = MathF.Max(0f, HitStopTimer - dt);
+      return;
+    }
+
+    UpdateBreachAndRam(dt, input.BreachHeld);
+    ProcessQuickhacks(input);
+
+    float worldDt = dt * TimeScale;
+    ElapsedSeconds += worldDt;
+
+    UpdatePlayer(dt, input);
+    UpdateDrones(worldDt);
+    UpdateProjectiles(worldDt);
+    ResolveCombatCollisions();
+    CheckGoalOrFall();
+  }
+
+  private void UpdateBreachAndRam(float dt, bool breachHeld)
+  {
+    if (breachHeld && Player.Ram > 0.05f)
+    {
+      Player.BreachActive = true;
+      Player.Ram = MathF.Max(0f, Player.Ram - (GameConfig.BreachDrainPerSecond * dt));
+      if (Player.Ram <= 0.01f)
+      {
+        Player.BreachActive = false;
+      }
+    }
+    else
+    {
+      Player.BreachActive = false;
+      Player.Ram = MathF.Min(GameConfig.MaxRam, Player.Ram + (GameConfig.RamRegenPerSecond * dt));
+    }
+  }
+
+  private void ProcessQuickhacks(InputState input)
+  {
+    if (input.ShortCircuitPressed && Player.Ram >= GameConfig.ShortCircuitCost)
+    {
+      var target = FindNearestHackableDrone();
+      if (target is not null)
+      {
+        Player.Ram -= GameConfig.ShortCircuitCost;
+        target.StunTimer = 3.5f;
+        Hacks++;
+        Score += 150;
+        _frameEvents.Add(GameEventType.QuickhackShortCircuit);
+      }
+    }
+
+    if (input.OverloadPressed && Player.Ram >= GameConfig.OverloadCost)
+    {
+      var sign = FindNearestHackableSign();
+      if (sign is not null)
+      {
+        Player.Ram -= GameConfig.OverloadCost;
+        sign.Overloaded = true;
+        sign.FlashTimer = 0.45f;
+        Hacks++;
+        CameraShakeTimer = 0.22f;
+        _frameEvents.Add(GameEventType.QuickhackOverload);
+
+        float radiusSq = GameConfig.OverloadExplosionRadius * GameConfig.OverloadExplosionRadius;
+        foreach (var drone in _drones)
+        {
+          if (!drone.Alive) continue;
+          float dx = drone.Bounds.CenterX - sign.Bounds.CenterX;
+          float dy = drone.Bounds.CenterY - sign.Bounds.CenterY;
+          if ((dx * dx) + (dy * dy) <= radiusSq)
+          {
+            drone.Alive = false;
+            Score += 250;
+            _frameEvents.Add(GameEventType.EnemyDown);
+          }
+        }
+      }
+    }
+  }
+
+  private void UpdatePlayer(float dt, InputState input)
+  {
+    if (Player.DashCooldown > 0f) Player.DashCooldown = MathF.Max(0f, Player.DashCooldown - dt);
+    if (Player.InvulnerableTimer > 0f) Player.InvulnerableTimer = MathF.Max(0f, Player.InvulnerableTimer - dt);
+    if (Player.SlashCooldown > 0f) Player.SlashCooldown = MathF.Max(0f, Player.SlashCooldown - dt);
+    if (Player.SlashTimer > 0f) Player.SlashTimer = MathF.Max(0f, Player.SlashTimer - dt);
+
+    if (Player.Grounded)
+    {
+      Player.CoyoteTimer = GameConfig.CoyoteDuration;
+      Player.AirJumpsRemaining = 1;
+    }
+    else
+    {
+      Player.CoyoteTimer = MathF.Max(0f, Player.CoyoteTimer - dt);
+    }
+
+    Player.JumpBufferTimer = input.JumpPressed
+        ? GameConfig.JumpBufferDuration
+        : MathF.Max(0f, Player.JumpBufferTimer - dt);
+
+    if (MathF.Abs(input.MoveX) > 0.05f && !Player.IsDashing)
+    {
+      Player.Facing = input.MoveX > 0f ? 1 : -1;
+    }
+
+    if (input.AttackPressed && Player.SlashCooldown <= 0f)
+    {
+      Player.SlashTimer = GameConfig.SlashDuration;
+      Player.SlashCooldown = GameConfig.SlashCooldown;
+      _frameEvents.Add(GameEventType.Slash);
+    }
+
+    if (input.DashPressed && Player.DashCooldown <= 0f)
+    {
+      Player.DashTimer = GameConfig.DashDuration;
+      Player.DashCooldown = GameConfig.DashCooldown;
+      Player.Vx = Player.Facing * GameConfig.DashSpeed;
+      Player.Vy = 0f;
+      _frameEvents.Add(GameEventType.Dash);
+    }
+
+    if (Player.IsDashing)
+    {
+      Player.DashTimer = MathF.Max(0f, Player.DashTimer - dt);
+      _afterimageSpawnTimer -= dt;
+      if (_afterimageSpawnTimer <= 0f)
+      {
+        _afterimages.Add(new Afterimage(Player.X, Player.Y, 0.85f, true));
+        _afterimageSpawnTimer = 0.025f;
+      }
+    }
+    else
+    {
+      float targetVx = input.MoveX * GameConfig.MoveSpeed;
+      float accel = Player.Grounded ? GameConfig.GroundAcceleration : GameConfig.AirAcceleration;
+      Player.Vx = MoveTowards(Player.Vx, targetVx, accel * dt);
+
+      // Jump (ground/coyote, wall jump, or double jump)
+      if (Player.JumpBufferTimer > 0f)
+      {
+        if (Player.CoyoteTimer > 0f)
+        {
+          Player.Vy = GameConfig.JumpVelocity;
+          Player.Grounded = false;
+          Player.CoyoteTimer = 0f;
+          Player.JumpBufferTimer = 0f;
+          _frameEvents.Add(GameEventType.Jump);
+        }
+        else if (Player.WallContactDir != 0)
+        {
+          Player.Vy = GameConfig.JumpVelocity * 0.94f;
+          Player.Vx = -Player.WallContactDir * GameConfig.WallJumpHorizontalSpeed;
+          Player.Facing = -Player.WallContactDir;
+          Player.JumpBufferTimer = 0f;
+          _frameEvents.Add(GameEventType.Jump);
+        }
+        else if (Player.AirJumpsRemaining > 0)
+        {
+          Player.Vy = GameConfig.JumpVelocity * 0.92f;
+          Player.AirJumpsRemaining--;
+          Player.JumpBufferTimer = 0f;
+          _afterimages.Add(new Afterimage(Player.X, Player.Y, 0.65f, false));
+          _frameEvents.Add(GameEventType.Jump);
+        }
+      }
+
+      Player.Vy = MathF.Min(GameConfig.MaxFallSpeed, Player.Vy + (GameConfig.Gravity * dt));
+      if (Player.WallContactDir != 0 && Player.Vy > GameConfig.WallSlideMaxSpeed)
+      {
+        Player.Vy = GameConfig.WallSlideMaxSpeed;
+      }
+    }
+
+    MoveAndCollidePlayer(dt);
+  }
+
+  private void MoveAndCollidePlayer(float dt)
+  {
+    Player.X += Player.Vx * dt;
+    Player.WallContactDir = 0;
+
+    foreach (var platform in _platforms)
+    {
+      var platRect = new RectF(platform.X, platform.Y, platform.Width, platform.Height);
+      if (!Player.Bounds.Intersects(platRect)) continue;
+
+      if (Player.Vx > 0f)
+      {
+        Player.X = platRect.Left - GameConfig.PlayerWidth;
+        Player.Vx = 0f;
+        Player.WallContactDir = 1;
+      }
+      else if (Player.Vx < 0f)
+      {
+        Player.X = platRect.Right;
+        Player.Vx = 0f;
+        Player.WallContactDir = -1;
+      }
+    }
+
+    Player.Y += Player.Vy * dt;
+    Player.Grounded = false;
+
+    foreach (var platform in _platforms)
+    {
+      var platRect = new RectF(platform.X, platform.Y, platform.Width, platform.Height);
+      if (!Player.Bounds.Intersects(platRect)) continue;
+
+      if (Player.Vy >= 0f)
+      {
+        Player.Y = platRect.Top - GameConfig.PlayerHeight;
+        Player.Vy = 0f;
+        Player.Grounded = true;
+        if (platform.Kind == PlatformKind.ExtractionPad)
+        {
+          Status = RunStatus.Victory;
+          Score += 500;
+          _frameEvents.Add(GameEventType.Victory);
+        }
+      }
+      else
+      {
+        Player.Y = platRect.Bottom;
+        Player.Vy = 0f;
+      }
+    }
+  }
+
+  private void UpdateDrones(float worldDt)
+  {
+    var playerCenterX = Player.Bounds.CenterX;
+    var playerCenterY = Player.Bounds.CenterY;
+
+    foreach (var drone in _drones)
+    {
+      if (!drone.Alive) continue;
+
+      if (drone.StunTimer > 0f)
+      {
+        drone.StunTimer = MathF.Max(0f, drone.StunTimer - worldDt);
+        continue;
+      }
+
+      drone.X += drone.PatrolDir * 85f * worldDt;
+      if (drone.X <= drone.PatrolMinX)
+      {
+        drone.X = drone.PatrolMinX;
+        drone.PatrolDir = 1f;
+      }
+      else if (drone.X >= drone.PatrolMaxX)
+      {
+        drone.X = drone.PatrolMaxX;
+        drone.PatrolDir = -1f;
+      }
+
+      drone.FireCooldown -= worldDt;
+      if (drone.FireCooldown <= 0f)
+      {
+        float dx = playerCenterX - drone.Bounds.CenterX;
+        float dy = playerCenterY - drone.Bounds.CenterY;
+        float dist = MathF.Sqrt((dx * dx) + (dy * dy));
+        if (dist > 1f && dist < 480f)
+        {
+          float speed = 340f;
+          _projectiles.Add(new Projectile
+          {
+            X = drone.Bounds.CenterX,
+            Y = drone.Bounds.CenterY,
+            Vx = (dx / dist) * speed,
+            Vy = (dy / dist) * speed,
+          });
+          drone.FireCooldown = 1.65f;
+        }
+        else
+        {
+          drone.FireCooldown = 0.4f;
+        }
+      }
+    }
+  }
+
+  private void UpdateProjectiles(float worldDt)
+  {
+    foreach (var proj in _projectiles)
+    {
+      if (!proj.Active) continue;
+      proj.X += proj.Vx * worldDt;
+      proj.Y += proj.Vy * worldDt;
+      proj.Lifetime -= worldDt;
+      if (proj.Lifetime <= 0f)
+      {
+        proj.Active = false;
+        continue;
+      }
+
+      foreach (var plat in _platforms)
+      {
+        if (proj.Bounds.Intersects(new RectF(plat.X, plat.Y, plat.Width, plat.Height)))
+        {
+          proj.Active = false;
+          break;
+        }
+      }
+    }
+
+    _projectiles.RemoveAll(p => !p.Active);
+  }
+
+  private void ResolveCombatCollisions()
+  {
+    var slash = Player.CurrentSlashArc;
+    RectF? slashRect = slash is { } s ? new RectF(s.X, s.Y, s.Width, s.Height) : null;
+
+    // 1. Katana slash destroys drones & parries incoming projectiles
+    if (slashRect is { } sr)
+    {
+      foreach (var drone in _drones)
+      {
+        if (drone.Alive && sr.Intersects(drone.Bounds))
+        {
+          drone.Alive = false;
+          Score += 200;
+          HitStopTimer = GameConfig.HitStopDuration;
+          CameraShakeTimer = 0.12f;
+          _frameEvents.Add(GameEventType.EnemyDown);
+        }
+      }
+
+      foreach (var proj in _projectiles)
+      {
+        if (!proj.Active || proj.ReflectedByPlayer) continue;
+        if (sr.Intersects(proj.Bounds))
+        {
+          proj.ReflectedByPlayer = true;
+          proj.Vx = -proj.Vx * 1.85f;
+          proj.Vy = -proj.Vy * 1.85f;
+          proj.Lifetime = 2.0f;
+          Parries++;
+          Score += 150;
+          HitStopTimer = GameConfig.HitStopDuration * 1.25f;
+          CameraShakeTimer = 0.14f;
+          _frameEvents.Add(GameEventType.Parry);
+        }
+      }
+    }
+
+    // 2. Reflected projectiles destroy drones; unreflected projectiles damage player
+    foreach (var proj in _projectiles)
+    {
+      if (!proj.Active) continue;
+
+      if (proj.ReflectedByPlayer)
+      {
+        foreach (var drone in _drones)
+        {
+          if (drone.Alive && proj.Bounds.Intersects(drone.Bounds))
+          {
+            drone.Alive = false;
+            proj.Active = false;
+            Score += 300;
+            CameraShakeTimer = 0.16f;
+            _frameEvents.Add(GameEventType.EnemyDown);
+            break;
+          }
+        }
+      }
+      else if (!Player.IsInvulnerable && proj.Bounds.Intersects(Player.Bounds))
+      {
+        proj.Active = false;
+        DamagePlayer(1);
+      }
+    }
+  }
+
+  private void CheckGoalOrFall()
+  {
+    if (Player.Y > _pitDeathY)
+    {
+      DamagePlayer(1);
+      if (Status == RunStatus.Playing)
+      {
+        Player.X = _spawnX;
+        Player.Y = _spawnY;
+        Player.Vx = 0f;
+        Player.Vy = 0f;
+      }
+    }
+  }
+
+  private void DamagePlayer(int amount)
+  {
+    Player.Health = Math.Max(0, Player.Health - amount);
+    Player.InvulnerableTimer = 1.0f;
+    CameraShakeTimer = 0.2f;
+    _frameEvents.Add(GameEventType.PlayerHit);
+    if (Player.Health <= 0)
+    {
+      Status = RunStatus.Defeated;
+    }
+  }
+
+  private void UpdateAfterimages(float dt)
+  {
+    for (int i = _afterimages.Count - 1; i >= 0; i--)
+    {
+      var nextAlpha = _afterimages[i].Alpha - (dt * 4.5f);
+      if (nextAlpha <= 0f)
+      {
+        _afterimages.RemoveAt(i);
+      }
+      else
+      {
+        _afterimages[i] = _afterimages[i] with { Alpha = nextAlpha };
+      }
+    }
+  }
+
+  private void UpdateSignFlashes(float dt)
+  {
+    foreach (var sign in _signs)
+    {
+      if (sign.FlashTimer > 0f)
+      {
+        sign.FlashTimer = MathF.Max(0f, sign.FlashTimer - dt);
+      }
+    }
+  }
+
+  private static float MoveTowards(float current, float target, float maxDelta)
+  {
+    if (MathF.Abs(target - current) <= maxDelta) return target;
+    return current + (MathF.Sign(target - current) * maxDelta);
+  }
+}
