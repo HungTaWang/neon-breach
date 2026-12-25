@@ -406,12 +406,12 @@ internal sealed class VfxRenderer : IDisposable
     float cx = pl.Bounds.CenterX - (s.Facing * 2f);
     float cy = pl.Bounds.CenterY - 4f;
 
-    // Snap rapidly across 230+ deg using ease-out so the full oversized 180+ deg crescent fills the strike
+    // Snap across ~190 deg crescent proportional to extended odachi reach
     float headEase = 1f - MathF.Pow(1f - t, 3.2f);
     float tailEase = MathF.Pow(t, 1.9f);
-    float headDeg = -130f + (headEase * 242f);
-    float tailDeg = -148f + (tailEase * 124f);
-    float maxThick = 42f * (1f - (t * 0.24f));
+    float headDeg = -118f + (headEase * 212f);
+    float tailDeg = -132f + (tailEase * 116f);
+    float maxThick = 30f * (1f - (t * 0.24f));
 
     Raylib.SetShaderValue(_slashShader, _locSlashProgress, t, ShaderUniformDataType.Float);
     Raylib.SetShaderValue(_slashShader, _locSlashTime, clock, ShaderUniformDataType.Float);
@@ -424,11 +424,11 @@ internal sealed class VfxRenderer : IDisposable
 
     // Layer 5: Outer trailing spectral energy shell
     Rlgl.Color4ub(210, 225, 255, 165);
-    EmitSlashArcRibbon(cx, cy, s.Facing, tailDeg - 12f, headDeg - 6f, baseRadius: 54f, maxThick * 1.12f, segments: 26, out _);
+    EmitSlashArcRibbon(cx, cy, s.Facing, tailDeg - 10f, headDeg - 5f, baseRadius: 43f, maxThick * 1.12f, segments: 24, out _);
 
     // Layers 2-4: Primary multi-tier luminous plasma crescent, spectral dispersion & blinding white cutting core
     Rlgl.Color4ub(255, 255, 255, 255);
-    Vector2 burstPeakPos = EmitSlashArcRibbon(cx, cy, s.Facing, tailDeg, headDeg, baseRadius: 48f, maxThick, segments: 32, out _);
+    Vector2 burstPeakPos = EmitSlashArcRibbon(cx, cy, s.Facing, tailDeg, headDeg, baseRadius: 38f, maxThick, segments: 28, out _);
 
     Rlgl.End();
     Rlgl.DrawRenderBatchActive();
@@ -441,11 +441,11 @@ internal sealed class VfxRenderer : IDisposable
 
     // Layer 1: Single crisp blinding white core & anamorphic starburst anchored on upper-front cutting crest
     float flareFade = 1f - (t * 0.45f);
-    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 36f * flareFade, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.52f * flareFade));
-    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 18f * flareFade, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.90f * flareFade));
-    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 140f * flareFade, 11f * flareFade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.95f * flareFade));
-    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 84f * flareFade, 6f * flareFade, 42f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f * flareFade));
-    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 84f * flareFade, 6f * flareFade, -42f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.56f * flareFade));
+    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 28f * flareFade, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.52f * flareFade));
+    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 14f * flareFade, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.90f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 112f * flareFade, 9f * flareFade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.95f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 68f * flareFade, 5f * flareFade, 42f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 68f * flareFade, 5f * flareFade, -42f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.56f * flareFade));
 
     Raylib.EndBlendMode();
   }
@@ -513,7 +513,7 @@ internal sealed class VfxRenderer : IDisposable
 
     for (int ring = 0; ring < 2; ring++)
     {
-      float radius = 92f + (ring * 13f) + (t * 16f);
+      float radius = 70f + (ring * 10f) + (t * 12f);
       float ringAlpha = (ring == 0 ? 0.42f : 0.24f) * fade;
       Color ringCol = RenderPalette.WithAlpha(ring == 0 ? RenderPalette.CryoCyan : RenderPalette.IceWhite, ringAlpha);
 
