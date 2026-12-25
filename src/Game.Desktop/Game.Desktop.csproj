@@ -10,6 +10,11 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\bg_megacorp_skyline.png" />
+    <EmbeddedResource Include="Assets\facade_curtainwall.png" />
+    <EmbeddedResource Include="Assets\rooftop_trim.png" />
+    <EmbeddedResource Include="Assets\magrail_deck.png" />
+    <EmbeddedResource Include="Assets\vfx_glow.png" />
+    <EmbeddedResource Include="Assets\vfx_flare.png" />
     <EmbeddedResource Include="Assets\runner_cyberpunk.png" />
     <EmbeddedResource Include="Assets\runner_run.png" />
     <EmbeddedResource Include="Assets\runner_slash.png" />

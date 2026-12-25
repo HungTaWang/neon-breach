@@ -3,27 +3,28 @@ using Raylib_cs;
 
 namespace Game.Desktop;
 
-/// <summary>Shared cyberpunk color tokens and low-level drawing primitives.</summary>
+/// <summary>Disciplined futuristic color tokens and optical rendering primitives.</summary>
 internal static class RenderPalette
 {
-  public static readonly Color NeonCyan = new(0, 245, 212, 255);
-  public static readonly Color ElectricBlue = new(56, 189, 248, 255);
-  public static readonly Color NeonMagenta = new(255, 42, 157, 255);
-  public static readonly Color NeonCrimson = new(255, 54, 88, 255);
-  public static readonly Color NeonViolet = new(168, 85, 247, 255);
-  public static readonly Color NeonAmber = new(255, 209, 102, 255);
-  public static readonly Color LanternRed = new(255, 78, 48, 255);
+  // Sleek luxury sci-fi palette: Cryo Cyan, Glacial Sapphire, Titanium Steel, Surgical Crimson & Tungsten Gold
+  public static readonly Color CryoCyan = new(96, 232, 245, 255);
+  public static readonly Color IceWhite = new(235, 248, 255, 255);
+  public static readonly Color SapphireBlue = new(56, 165, 235, 255);
+  public static readonly Color SurgicalCrimson = new(235, 58, 78, 255);
+  public static readonly Color TungstenGold = new(235, 184, 96, 255);
+  public static readonly Color AbyssMist = new(7, 15, 24, 255);
 
+  // Sleek spectral Sandevistan overdrive sequence (chromatic prism without garish clutter)
   public static readonly Color[] SandevistanSpectrum =
   [
-    new(0, 245, 212, 255),   // Neon Cyan
-    new(56, 189, 248, 255),  // Electric Blue
-    new(139, 92, 246, 255),  // Cyber Violet
-    new(255, 42, 157, 255),  // Hot Magenta
-    new(255, 86, 60, 255),   // Crimson Coral
-    new(255, 209, 102, 255), // Cyber Gold
-    new(124, 255, 88, 255),  // Acid Lime
-    new(0, 255, 180, 255),   // Plasma Mint
+    new(225, 248, 255, 255), // Ice White
+    new(92, 232, 245, 255),  // Cryo Cyan
+    new(56, 170, 245, 255),  // Glacial Blue
+    new(92, 118, 245, 255),  // Royal Cobalt
+    new(152, 98, 245, 255),  // Deep Amethyst
+    new(224, 76, 164, 255),  // Spectral Rose
+    new(240, 128, 86, 255),  // Copper Amber
+    new(115, 238, 212, 255), // Cryo Mint
   ];
 
   public static Color WithAlpha(Color c, byte alpha) => new(c.R, c.G, c.B, alpha);
@@ -73,10 +74,24 @@ internal static class RenderPalette
 
   public static void DrawSoftQuad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color color)
   {
-    // Raylib 2D expects counter-clockwise winding or two triangles
     Raylib.DrawTriangle(a, b, c, color);
     Raylib.DrawTriangle(a, c, d, color);
     Raylib.DrawTriangle(a, c, b, color);
     Raylib.DrawTriangle(a, d, c, color);
+  }
+
+  public static void DrawOpticalGlow(Texture2D glowTex, Vector2 center, float radius, Color color)
+  {
+    var src = new Rectangle(0f, 0f, glowTex.Width, glowTex.Height);
+    var dst = new Rectangle(center.X - radius, center.Y - radius, radius * 2f, radius * 2f);
+    Raylib.DrawTexturePro(glowTex, src, dst, Vector2.Zero, 0f, color);
+  }
+
+  public static void DrawOpticalFlare(Texture2D flareTex, Vector2 center, float length, float thickness, float angleDeg, Color color)
+  {
+    var src = new Rectangle(0f, 0f, flareTex.Width, flareTex.Height);
+    var dst = new Rectangle(center.X, center.Y, length, thickness);
+    var origin = new Vector2(length * 0.5f, thickness * 0.5f);
+    Raylib.DrawTexturePro(flareTex, src, dst, origin, angleDeg, color);
   }
 }

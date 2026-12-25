@@ -6,12 +6,17 @@ using Raylib_cs;
 
 namespace Game.Desktop;
 
-/// <summary>Orchestrates the cyberpunk megacity scene, HDR bloom pipeline, entity rendering, and HUD.</summary>
+/// <summary>Orchestrates the photorealistic megacity scene, HDR bloom pipeline, entity rendering, and sleek HUD.</summary>
 internal sealed class NeonRenderer : IDisposable
 {
   private readonly Random _rng = new(2077);
 
   private readonly Texture2D _backdropTex;
+  private readonly Texture2D _facadeTex;
+  private readonly Texture2D _rooftopTrimTex;
+  private readonly Texture2D _magrailTex;
+  private readonly Texture2D _glowTex;
+  private readonly Texture2D _flareTex;
   private readonly Texture2D _runnerTex;
   private readonly Texture2D _runnerRunTex;
   private readonly Texture2D _runnerSlashTex;
@@ -35,6 +40,11 @@ internal sealed class NeonRenderer : IDisposable
   public NeonRenderer()
   {
     _backdropTex = LoadEmbeddedTexture("bg_megacorp_skyline.png");
+    _facadeTex = LoadEmbeddedTexture("facade_curtainwall.png");
+    _rooftopTrimTex = LoadEmbeddedTexture("rooftop_trim.png");
+    _magrailTex = LoadEmbeddedTexture("magrail_deck.png");
+    _glowTex = LoadEmbeddedTexture("vfx_glow.png");
+    _flareTex = LoadEmbeddedTexture("vfx_flare.png");
     _runnerTex = LoadEmbeddedTexture("runner_cyberpunk.png");
     _runnerRunTex = LoadEmbeddedTexture("runner_run.png");
     _runnerSlashTex = LoadEmbeddedTexture("runner_slash.png");
@@ -47,7 +57,7 @@ internal sealed class NeonRenderer : IDisposable
     _locBreachAmount = Raylib.GetShaderLocation(_bloomShader, "breachAmount");
     _locTimeSec = Raylib.GetShaderLocation(_bloomShader, "timeSec");
 
-    _vfx = new VfxRenderer(LoadEmbeddedText("afterimage.fs"));
+    _vfx = new VfxRenderer(LoadEmbeddedText("afterimage.fs"), _glowTex, _flareTex);
 
     EnsureRenderTarget(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
   }
@@ -73,11 +83,11 @@ internal sealed class NeonRenderer : IDisposable
       shakeY = (float)((_rng.NextDouble() * 2.0) - 1.0) * 6.5f;
     }
 
-    // 1. Render world scene into offscreen HDR target
+    // 1. Render scene into offscreen HDR target
     Raylib.BeginTextureMode(_sceneTarget);
-    Raylib.ClearBackground(new Color(4, 9, 18, 255));
+    Raylib.ClearBackground(new Color(5, 10, 18, 255));
 
-    _backdrop.Draw(_backdropTex, camX, camY, screenW, screenH, _clock, world.Player.BreachActive);
+    _backdrop.Draw(_backdropTex, _glowTex, camX, camY, screenW, screenH, _clock, world.Player.BreachActive);
 
     var camera = new Camera2D
     {
@@ -88,12 +98,12 @@ internal sealed class NeonRenderer : IDisposable
     };
 
     Raylib.BeginMode2D(camera);
-    CityArchitectureRenderer.DrawPlatforms(world, _clock);
-    CityArchitectureRenderer.DrawHolographicSigns(world, _clock);
+    CityArchitectureRenderer.DrawPlatforms(world, _clock, _facadeTex, _rooftopTrimTex, _magrailTex, _glowTex, _flareTex);
+    CityArchitectureRenderer.DrawFacadeNodes(world, _clock, _glowTex, _flareTex);
     _vfx.DrawSandevistanAfterimages(world, _clock, ResolvePlayerSprite);
-    VfxRenderer.DrawEnemyCombatTelemetry(world, _clock);
+    _vfx.DrawEnemyCombatTelemetry(world, _clock);
     DrawEnemies(world);
-    VfxRenderer.DrawEnergyProjectiles(world, _clock);
+    _vfx.DrawEnergyProjectiles(world);
     DrawPlayer(world);
     _vfx.DrawAtmosphericAndCombatVfx();
     DrawBreachTargeting(world);
@@ -102,7 +112,7 @@ internal sealed class NeonRenderer : IDisposable
     _vfx.DrawRain(world.Player.BreachActive);
     Raylib.EndTextureMode();
 
-    // 2. Composite through dual-ring bloom, chromatic split & Breach overdrive shader
+    // 2. Composite through HDR bloom & overdrive post-processing
     Raylib.BeginDrawing();
     Raylib.ClearBackground(Color.Black);
 
@@ -118,9 +128,9 @@ internal sealed class NeonRenderer : IDisposable
 
     if (world.Player.BreachActive)
     {
-      Raylib.DrawRectangle((screenW / 2) - 135, 16, 270, 28, new Color(4, 18, 28, 200));
-      Raylib.DrawRectangleLines((screenW / 2) - 135, 16, 270, 28, RenderPalette.NeonCyan);
-      Raylib.DrawText("SANDEVISTAN // 0.20x", (screenW / 2) - 102, 22, 18, RenderPalette.NeonCyan);
+      Raylib.DrawRectangle((screenW / 2) - 135, 16, 270, 26, new Color(6, 14, 24, 210));
+      Raylib.DrawRectangleLines((screenW / 2) - 135, 16, 270, 26, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.78f));
+      Raylib.DrawText("SANDEVISTAN // 0.20x", (screenW / 2) - 96, 21, 16, RenderPalette.CryoCyan);
     }
 
     DrawHud(world, save, screenW, screenH);
@@ -133,7 +143,7 @@ internal sealed class NeonRenderer : IDisposable
     {
       if (!d.Alive) continue;
 
-      Color tint = d.StunTimer > 0f ? new Color(255, 220, 110, 255) : Color.White;
+      Color tint = d.StunTimer > 0f ? new Color(255, 220, 128, 255) : Color.White;
 
       if (d.Kind == EnemyKind.Trooper)
       {
@@ -150,16 +160,13 @@ internal sealed class NeonRenderer : IDisposable
         RenderPalette.DrawSheetFrame(_gunshipTex, 0, 1, dst, facingRight: d.Facing < 0, tint);
 
         Raylib.BeginBlendMode(BlendMode.Additive);
-        Raylib.DrawCircleV(
-            new Vector2(d.Bounds.CenterX, d.Bounds.Bottom + hoverOffset),
-            8f,
-            RenderPalette.WithAlpha(RenderPalette.ElectricBlue, 0.45f));
+        RenderPalette.DrawOpticalGlow(_glowTex, new Vector2(d.Bounds.CenterX, d.Bounds.Bottom + hoverOffset), 14f, RenderPalette.WithAlpha(RenderPalette.SapphireBlue, 0.55f));
         Raylib.EndBlendMode();
       }
 
       if (d.StunTimer > 0f)
       {
-        Raylib.DrawText("SHORT-CIRCUITED", (int)d.X - 24, (int)d.Y - 20, 12, RenderPalette.NeonAmber);
+        Raylib.DrawText("DISRUPTED", (int)d.X - 10, (int)d.Y - 20, 12, RenderPalette.TungstenGold);
       }
     }
   }
@@ -180,8 +187,8 @@ internal sealed class NeonRenderer : IDisposable
 
     if (pl.IsDashing)
     {
-      RenderPalette.DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, new Rectangle(dst.X - 3f, dst.Y, dst.Width, dst.Height), facingRight: pl.Facing > 0, RenderPalette.WithAlpha(RenderPalette.NeonMagenta, 0.65f));
-      RenderPalette.DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, new Rectangle(dst.X + 3f, dst.Y, dst.Width, dst.Height), facingRight: pl.Facing > 0, RenderPalette.WithAlpha(RenderPalette.NeonCyan, 0.72f));
+      RenderPalette.DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, new Rectangle(dst.X - 3f, dst.Y, dst.Width, dst.Height), facingRight: pl.Facing > 0, RenderPalette.WithAlpha(RenderPalette.SapphireBlue, 0.65f));
+      RenderPalette.DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, new Rectangle(dst.X + 3f, dst.Y, dst.Width, dst.Height), facingRight: pl.Facing > 0, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f));
     }
 
     RenderPalette.DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, dst, facingRight: pl.Facing > 0, Color.White);
@@ -204,45 +211,45 @@ internal sealed class NeonRenderer : IDisposable
     if (targetDrone is not null)
     {
       var r = targetDrone.Bounds;
-      Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.NeonAmber);
-      Raylib.DrawText("[1] SHORT CIRCUIT (2 RAM)", (int)r.X - 24, (int)r.Y - 26, 14, RenderPalette.NeonAmber);
+      Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.TungstenGold);
+      Raylib.DrawText("[1] SHORT CIRCUIT (2 RAM)", (int)r.X - 24, (int)r.Y - 26, 13, RenderPalette.TungstenGold);
     }
 
     var targetSign = world.FindNearestHackableSign();
     if (targetSign is not null)
     {
       var r = targetSign.Bounds;
-      Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.NeonAmber);
-      Raylib.DrawText("[2] OVERLOAD EMP (3 RAM)", (int)r.X - 10, (int)r.Y - 22, 14, RenderPalette.NeonAmber);
+      Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.TungstenGold);
+      Raylib.DrawText("[2] OVERLOAD EMP (3 RAM)", (int)r.X - 18, (int)r.Y - 22, 13, RenderPalette.TungstenGold);
     }
   }
 
   private static void DrawHud(GameWorld world, SaveData save, int w, int h)
   {
-    Raylib.DrawRectangle(18, 18, 344, 98, new Color(6, 11, 22, 215));
-    Raylib.DrawRectangleLines(18, 18, 344, 98, RenderPalette.WithAlpha(RenderPalette.NeonCyan, 0.72f));
-    Raylib.DrawRectangle(18, 18, 5, 98, RenderPalette.NeonCyan);
+    Raylib.DrawRectangle(18, 18, 344, 96, new Color(7, 12, 22, 215));
+    Raylib.DrawRectangleLines(18, 18, 344, 96, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.55f));
+    Raylib.DrawRectangle(18, 18, 4, 96, RenderPalette.CryoCyan);
 
-    Raylib.DrawText("HP", 34, 30, 16, Color.White);
+    Raylib.DrawText("VIT", 34, 30, 15, new Color(210, 225, 240, 255));
     for (int i = 0; i < 3; i++)
     {
-      Color c = i < world.Player.Health ? RenderPalette.NeonCrimson : new Color(36, 42, 62, 255);
-      Raylib.DrawRectangle(82 + (i * 28), 30, 22, 14, c);
+      Color c = i < world.Player.Health ? RenderPalette.SurgicalCrimson : new Color(28, 36, 52, 255);
+      Raylib.DrawRectangle(82 + (i * 28), 30, 22, 13, c);
     }
 
-    Raylib.DrawText("RAM", 34, 56, 16, Color.White);
+    Raylib.DrawText("RAM", 34, 56, 15, new Color(210, 225, 240, 255));
     int filledRam = (int)MathF.Floor(world.Player.Ram);
     for (int i = 0; i < (int)GameConfig.MaxRam; i++)
     {
-      Color c = i < filledRam ? RenderPalette.NeonCyan : new Color(30, 38, 56, 255);
-      Raylib.DrawRectangle(82 + (i * 28), 56, 22, 14, c);
+      Color c = i < filledRam ? RenderPalette.CryoCyan : new Color(24, 34, 50, 255);
+      Raylib.DrawRectangle(82 + (i * 28), 56, 22, 13, c);
     }
 
-    Raylib.DrawText($"TIME {world.ElapsedSeconds:F2}s   SCORE {world.Score}   PARRY {world.Parries}", 34, 85, 15, new Color(195, 214, 234, 255));
+    Raylib.DrawText($"TIME {world.ElapsedSeconds:F2}s   SCORE {world.Score}   PARRY {world.Parries}", 34, 84, 14, new Color(185, 206, 228, 255));
 
     if (save.BestTimeSeconds is { } best)
     {
-      Raylib.DrawText($"BEST {best:F2}s ({save.BestRank})", w - 210, 24, 16, RenderPalette.NeonAmber);
+      Raylib.DrawText($"BEST {best:F2}s ({save.BestRank})", w - 210, 24, 15, RenderPalette.TungstenGold);
     }
 
     Raylib.DrawText(
@@ -250,22 +257,22 @@ internal sealed class NeonRenderer : IDisposable
         22,
         h - 28,
         14,
-        new Color(200, 214, 234, 225));
+        new Color(188, 208, 228, 215));
 
     if (world.Status != RunStatus.Playing)
     {
-      Raylib.DrawRectangle(0, 0, w, h, new Color(6, 10, 20, 190));
+      Raylib.DrawRectangle(0, 0, w, h, new Color(5, 10, 18, 195));
       bool won = world.Status == RunStatus.Victory;
       string headline = won ? $"SECTOR CLEARED  —  RANK {world.ComputeRank()}" : "CONNECTION SEVERED";
-      Color accent = won ? RenderPalette.NeonCyan : RenderPalette.NeonCrimson;
+      Color accent = won ? RenderPalette.CryoCyan : RenderPalette.SurgicalCrimson;
       Raylib.DrawText(headline, (w / 2) - 210, (h / 2) - 48, 34, accent);
       Raylib.DrawText(
           $"Time: {world.ElapsedSeconds:F2}s   Score: {world.Score}   Parries: {world.Parries}   Hacks: {world.Hacks}",
           (w / 2) - 235,
           h / 2,
           20,
-          Color.White);
-      Raylib.DrawText("Press [R] to run again", (w / 2) - 115, (h / 2) + 42, 20, RenderPalette.NeonAmber);
+          RenderPalette.IceWhite);
+      Raylib.DrawText("Press [R] to run again", (w / 2) - 115, (h / 2) + 42, 20, RenderPalette.TungstenGold);
     }
   }
 
@@ -316,6 +323,11 @@ internal sealed class NeonRenderer : IDisposable
     _vfx.Dispose();
     Raylib.UnloadShader(_bloomShader);
     Raylib.UnloadTexture(_backdropTex);
+    Raylib.UnloadTexture(_facadeTex);
+    Raylib.UnloadTexture(_rooftopTrimTex);
+    Raylib.UnloadTexture(_magrailTex);
+    Raylib.UnloadTexture(_glowTex);
+    Raylib.UnloadTexture(_flareTex);
     Raylib.UnloadTexture(_runnerTex);
     Raylib.UnloadTexture(_runnerRunTex);
     Raylib.UnloadTexture(_runnerSlashTex);
