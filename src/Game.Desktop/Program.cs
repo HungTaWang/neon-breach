@@ -7,8 +7,10 @@ internal static class Program
 {
   private static void Main()
   {
+    WindowsInputGuard.PrepareBeforeWindowInit();
     Raylib.SetConfigFlags(ConfigFlags.VSyncHint | ConfigFlags.ResizableWindow);
     Raylib.InitWindow(1280, 720, "NEON BREACH");
+    WindowsInputGuard.DetachWindowIme();
     Raylib.SetTargetFPS(60);
 
     using var audio = new SynthAudio();
