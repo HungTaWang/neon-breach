@@ -30,19 +30,21 @@ void main()
     float ribbonWaveB = 0.5 + 0.5 * sin((v * 34.0) + (u * 3.5) - (timeSec * 28.0));
     float energyThreads = mix(0.68, 1.18, ribbonWaveA * 0.65 + ribbonWaveB * 0.35);
 
-    // Layer 3: Multi-tier cyan plasma body filling crescent cleanly without hollow center
+    // Layer 3: Multi-tier plasma body with flowing energy ribbons
     float outerEdgeMask = smoothstep(1.0, 0.88, v);
-    float innerFade = smoothstep(0.0, 0.42, v);
+    float innerFade = smoothstep(0.0, 0.36, v);
     float plasmaBody = innerFade * outerEdgeMask * energyThreads;
 
-    // Layer 2: Blinding white high-energy cutting core concentrated toward front outer edge
-    float whiteCore = smoothstep(0.62, 0.86, v) * smoothstep(1.0, 0.935, v) * smoothstep(0.14, 0.72, u);
+    // Layer 2: Crisp blinding white high-energy cutting core concentrated toward outer front rim
+    float whiteCore = smoothstep(0.74, 0.89, v) * smoothstep(0.985, 0.92, v) * smoothstep(0.16, 0.72, u);
 
-    // Layer 4: Iridescent spectral dispersion (#FF007F magenta & neon violet ribbons along outer rim + trailing mid shell)
-    vec3 violetColor = vec3(0.56, 0.24, 1.0);
-    float outerMagentaBand = smoothstep(0.84, 0.94, v) * smoothstep(1.0, 0.97, v) * smoothstep(0.18, 0.85, u);
-    float midSpectralBand = smoothstep(0.18, 0.46, v) * smoothstep(0.76, 0.48, v) * (0.55 + 0.45 * ribbonWaveB);
-    float chromaIntensity = 1.0 - smoothstep(0.55, 0.95, progress);
+    // Layer 4: Vivid magenta-crimson & neon-violet iridescence (for player magenta fringe; preserves crimson-orange for enemies)
+    vec3 spectralShift = mix(fringeColor * vec3(1.0, 0.45, 0.10), vec3(0.76, 0.08, 1.0), smoothstep(0.15, 0.45, fringeColor.b));
+    vec3 redPurple = mix(fringeColor, spectralShift, 0.48 + 0.32 * sin(v * 14.0 - u * 6.0));
+    float innerSwirl = smoothstep(0.68, 0.10, v) * (0.58 + 0.42 * ribbonWaveB);
+    float trailChroma = (1.0 - smoothstep(0.18, 0.82, u)) * smoothstep(0.06, 0.55, v);
+    float outerChromaRim = smoothstep(0.86, 0.96, v) * smoothstep(1.0, 0.97, v) * smoothstep(0.10, 0.88, u);
+    float chromaFade = 1.0 - smoothstep(0.68, 0.98, progress);
 
     // Pure digital plasma dissolution along tail: flowing data lines + soft fading mist (zero discrete dot sparks)
     float flowLines = 0.60 + 0.40 * sin((v * 48.0) + (u * 12.0) - (timeSec * 16.0));
@@ -52,12 +54,14 @@ void main()
 
     float endFade = 1.0 - smoothstep(0.65, 1.0, progress);
 
-    vec3 rgb = primaryColor * (plasmaBody * 0.92);
-    rgb += violetColor * (midSpectralBand * chromaIntensity * 0.58);
-    rgb += fringeColor * (outerMagentaBand * chromaIntensity * 1.05);
-    rgb = mix(rgb, whiteColor * 1.62, whiteCore);
+    float chromaMix = clamp((innerSwirl * 0.62 + trailChroma * 0.52) * chromaFade, 0.0, 0.82);
+    vec3 bodyColor = mix(primaryColor * 0.94, redPurple * 1.24, chromaMix);
+    vec3 rgb = bodyColor * plasmaBody;
+    rgb += redPurple * (innerSwirl * chromaFade * 0.46);
+    rgb += fringeColor * (outerChromaRim * chromaFade * 1.45);
+    rgb = mix(rgb, whiteColor * 1.65, whiteCore);
 
-    float lumAlpha = max(plasmaBody * 0.78, max(whiteCore, max(outerMagentaBand, midSpectralBand * 0.52) * chromaIntensity));
+    float lumAlpha = max(plasmaBody * 0.82, max(whiteCore, max(outerChromaRim, innerSwirl * 0.62) * chromaFade));
     float alpha = baseTex * fragColor.a * lumAlpha * tailMist * endFade;
     if (alpha < 0.008)
     {
