@@ -6,7 +6,7 @@ using Raylib_cs;
 
 namespace Game.Desktop;
 
-/// <summary>Orchestrates the photorealistic megacity scene, HDR bloom pipeline, entity rendering, and sleek HUD.</summary>
+/// <summary>Orchestrates the High-Tech Low-Life cyberpunk scene, HDR bloom pipeline, entity rendering, and sleek HUD.</summary>
 internal sealed class NeonRenderer : IDisposable
 {
   private readonly Random _rng = new(2077);
@@ -15,6 +15,7 @@ internal sealed class NeonRenderer : IDisposable
   private readonly Texture2D _facadeTex;
   private readonly Texture2D _rooftopTrimTex;
   private readonly Texture2D _magrailTex;
+  private readonly Texture2D _hologramAtlasTex;
   private readonly Texture2D _glowTex;
   private readonly Texture2D _flareTex;
   private readonly Texture2D _runnerTex;
@@ -25,12 +26,16 @@ internal sealed class NeonRenderer : IDisposable
   private readonly Texture2D _gunshipTex;
 
   private readonly Raylib_cs.Shader _bloomShader;
+  private readonly Raylib_cs.Shader _hologramShader;
   private readonly int _locResolution;
   private readonly int _locBreachAmount;
   private readonly int _locTimeSec;
 
-  private readonly CityBackdropRenderer _backdrop = new();
+  private readonly CityBackdropRenderer _backdrop;
   private readonly VfxRenderer _vfx;
+
+  private readonly List<SceneLightZone> _lightZones = new(24);
+  private readonly List<Vector2> _steamVents = new(8);
 
   private RenderTexture2D _sceneTarget;
   private int _targetW;
@@ -43,6 +48,7 @@ internal sealed class NeonRenderer : IDisposable
     _facadeTex = LoadEmbeddedTexture("facade_curtainwall.png");
     _rooftopTrimTex = LoadEmbeddedTexture("rooftop_trim.png");
     _magrailTex = LoadEmbeddedTexture("magrail_deck.png");
+    _hologramAtlasTex = LoadEmbeddedTexture("hologram_billboards.png");
     _glowTex = LoadEmbeddedTexture("vfx_glow.png");
     _flareTex = LoadEmbeddedTexture("vfx_flare.png");
     _runnerTex = LoadEmbeddedTexture("runner_cyberpunk.png");
@@ -57,6 +63,8 @@ internal sealed class NeonRenderer : IDisposable
     _locBreachAmount = Raylib.GetShaderLocation(_bloomShader, "breachAmount");
     _locTimeSec = Raylib.GetShaderLocation(_bloomShader, "timeSec");
 
+    _hologramShader = Raylib.LoadShaderFromMemory(null, LoadEmbeddedText("hologram.fs"));
+    _backdrop = new CityBackdropRenderer(_hologramShader);
     _vfx = new VfxRenderer(LoadEmbeddedText("afterimage.fs"), _glowTex, _flareTex);
 
     EnsureRenderTarget(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
@@ -65,7 +73,11 @@ internal sealed class NeonRenderer : IDisposable
   public void UpdateEffects(float dt, GameWorld world)
   {
     _clock += dt;
-    _vfx.Update(dt, world);
+    int sw = Math.Max(320, Raylib.GetScreenWidth());
+    int sh = Math.Max(240, Raylib.GetScreenHeight());
+    float camX = Math.Clamp(world.Player.X - (sw * 0.36f), -40f, 2260f);
+    float camY = Math.Clamp(world.Player.Y - (sh * 0.56f), -120f, 90f);
+    _vfx.Update(dt, world, _steamVents, camX, camY, sw, sh);
   }
 
   public void Render(GameWorld world, SaveData save, int screenW, int screenH)
@@ -87,7 +99,8 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.BeginTextureMode(_sceneTarget);
     Raylib.ClearBackground(new Color(5, 10, 18, 255));
 
-    _backdrop.Draw(_backdropTex, _glowTex, camX, camY, screenW, screenH, _clock, world.Player.BreachActive);
+    // L0-L2: Megacity panorama, sweeping searchlights, atmospheric towers, scanline holograms, hover traffic
+    _backdrop.Draw(_backdropTex, _hologramAtlasTex, _glowTex, _hologramShader, camX, camY, screenW, screenH, _clock, world.Player.BreachActive);
 
     var camera = new Camera2D
     {
@@ -98,21 +111,30 @@ internal sealed class NeonRenderer : IDisposable
     };
 
     Raylib.BeginMode2D(camera);
-    CityArchitectureRenderer.DrawPlatforms(world, _clock, _facadeTex, _rooftopTrimTex, _magrailTex, _glowTex, _flareTex);
-    CityArchitectureRenderer.DrawFacadeNodes(world, _clock, _glowTex, _flareTex);
+    // L4-L5: Skyscraper curtain walls (with varied UV/mirror) and Cyan platform edge guides
+    CityArchitectureRenderer.DrawPlatformsAndFacades(world, _clock, _facadeTex, _rooftopTrimTex, _magrailTex, _glowTex, _flareTex, _lightZones, _steamVents);
+    // L6: Low-Life rooftop background props (after platforms/edges, before actors)
+    CityArchitectureRenderer.DrawLowLifeRooftopProps(world, _clock, _glowTex, _steamVents);
+    // L6.5: Clipped vertically flipped puddle reflections
+    CityArchitectureRenderer.DrawWetRooftopReflections(world, _clock, _flareTex, _glowTex, ResolvePlayerSprite);
+    // L7: Flickering corporate signs & facade EMP nodes
+    CityArchitectureRenderer.DrawCorporateSignageAndNodes(world, _clock, _glowTex, _flareTex, _lightZones);
+    // L8: Sandevistan ghosts, enemy telemetry, enemies, and player + persistent katana glow
     _vfx.DrawSandevistanAfterimages(world, _clock, ResolvePlayerSprite);
     _vfx.DrawEnemyCombatTelemetry(world, _clock);
     DrawEnemies(world);
-    _vfx.DrawEnergyProjectiles(world);
     DrawPlayer(world);
+    // L9: Energy lances, rain splashes, steam, shockwaves, sparks
+    _vfx.DrawEnergyProjectiles(world);
     _vfx.DrawAtmosphericAndCombatVfx();
     DrawBreachTargeting(world);
     Raylib.EndMode2D();
 
-    _vfx.DrawRain(world.Player.BreachActive);
+    // L10: Screen-space rain streaks tinted via World-to-Screen light zone mapping
+    _vfx.DrawRain(world.Player.BreachActive, _lightZones, camX, camY, shakeX, shakeY);
     Raylib.EndTextureMode();
 
-    // 2. Composite through HDR bloom & overdrive post-processing
+    // 2. Composite through controlled HDR bloom & Breach overdrive post-processing
     Raylib.BeginDrawing();
     Raylib.ClearBackground(Color.Black);
 
@@ -166,7 +188,7 @@ internal sealed class NeonRenderer : IDisposable
 
       if (d.StunTimer > 0f)
       {
-        Raylib.DrawText("DISRUPTED", (int)d.X - 10, (int)d.Y - 20, 12, RenderPalette.TungstenGold);
+        Raylib.DrawText("DISRUPTED", (int)d.X - 10, (int)d.Y - 20, 12, RenderPalette.CyberGold);
       }
     }
   }
@@ -192,7 +214,7 @@ internal sealed class NeonRenderer : IDisposable
     }
 
     RenderPalette.DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, dst, facingRight: pl.Facing > 0, Color.White);
-    _vfx.DrawKatanaSlashArc(pl);
+    _vfx.DrawKatanaGlowAndSlash(pl, _clock, _lightZones);
   }
 
   private (Texture2D Texture, int FrameCount, float DrawHeight) ResolvePlayerSprite(PlayerAnimState state) =>
@@ -211,16 +233,16 @@ internal sealed class NeonRenderer : IDisposable
     if (targetDrone is not null)
     {
       var r = targetDrone.Bounds;
-      Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.TungstenGold);
-      Raylib.DrawText("[1] SHORT CIRCUIT (2 RAM)", (int)r.X - 24, (int)r.Y - 26, 13, RenderPalette.TungstenGold);
+      Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.CyberGold);
+      Raylib.DrawText("[1] SHORT CIRCUIT (2 RAM)", (int)r.X - 24, (int)r.Y - 26, 13, RenderPalette.CyberGold);
     }
 
     var targetSign = world.FindNearestHackableSign();
     if (targetSign is not null)
     {
       var r = targetSign.Bounds;
-      Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.TungstenGold);
-      Raylib.DrawText("[2] OVERLOAD EMP (3 RAM)", (int)r.X - 18, (int)r.Y - 22, 13, RenderPalette.TungstenGold);
+      Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.CyberGold);
+      Raylib.DrawText("[2] OVERLOAD EMP (3 RAM)", (int)r.X - 18, (int)r.Y - 22, 13, RenderPalette.CyberGold);
     }
   }
 
@@ -249,7 +271,7 @@ internal sealed class NeonRenderer : IDisposable
 
     if (save.BestTimeSeconds is { } best)
     {
-      Raylib.DrawText($"BEST {best:F2}s ({save.BestRank})", w - 210, 24, 15, RenderPalette.TungstenGold);
+      Raylib.DrawText($"BEST {best:F2}s ({save.BestRank})", w - 210, 24, 15, RenderPalette.CyberGold);
     }
 
     Raylib.DrawText(
@@ -272,7 +294,7 @@ internal sealed class NeonRenderer : IDisposable
           h / 2,
           20,
           RenderPalette.IceWhite);
-      Raylib.DrawText("Press [R] to run again", (w / 2) - 115, (h / 2) + 42, 20, RenderPalette.TungstenGold);
+      Raylib.DrawText("Press [R] to run again", (w / 2) - 115, (h / 2) + 42, 20, RenderPalette.CyberGold);
     }
   }
 
@@ -322,10 +344,12 @@ internal sealed class NeonRenderer : IDisposable
     if (_targetW > 0) Raylib.UnloadRenderTexture(_sceneTarget);
     _vfx.Dispose();
     Raylib.UnloadShader(_bloomShader);
+    Raylib.UnloadShader(_hologramShader);
     Raylib.UnloadTexture(_backdropTex);
     Raylib.UnloadTexture(_facadeTex);
     Raylib.UnloadTexture(_rooftopTrimTex);
     Raylib.UnloadTexture(_magrailTex);
+    Raylib.UnloadTexture(_hologramAtlasTex);
     Raylib.UnloadTexture(_glowTex);
     Raylib.UnloadTexture(_flareTex);
     Raylib.UnloadTexture(_runnerTex);
