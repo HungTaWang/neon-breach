@@ -149,7 +149,7 @@ internal static class Program
         JumpPressed: Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.W) || Raylib.IsKeyPressed(KeyboardKey.Up),
         DashPressed: Raylib.IsKeyPressed(KeyboardKey.LeftShift) || Raylib.IsKeyPressed(KeyboardKey.K),
         AttackPressed: Raylib.IsKeyPressed(KeyboardKey.J) || Raylib.IsMouseButtonPressed(MouseButton.Left),
-        BreachHeld: Raylib.IsKeyDown(KeyboardKey.E) || Raylib.IsMouseButtonDown(MouseButton.Right),
+        BreachHeld: Raylib.IsKeyDown(KeyboardKey.L) || Raylib.IsMouseButtonDown(MouseButton.Right),
         ShortCircuitPressed: Raylib.IsKeyPressed(KeyboardKey.One),
         OverloadPressed: Raylib.IsKeyPressed(KeyboardKey.Two),
         RestartPressed: Raylib.IsKeyPressed(KeyboardKey.R),

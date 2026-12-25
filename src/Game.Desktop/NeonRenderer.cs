@@ -422,7 +422,7 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.DrawText("Dash  (2 RAM: Iaijutsu Cut)", boxX + 166, boxY + 116, 14, RenderPalette.IceWhite);
 
     int col2X = boxX + 412;
-    Raylib.DrawText("Hold E / RMB", col2X, boxY + 44, 14, RenderPalette.NeonHotPink);
+    Raylib.DrawText("Hold L / RMB", col2X, boxY + 44, 14, RenderPalette.NeonHotPink);
     Raylib.DrawText("Breach Slow-Mo  (0 RAM: Neural Heat)", col2X + 118, boxY + 44, 14, RenderPalette.IceWhite);
     Raylib.DrawText("1 / 2", col2X, boxY + 68, 14, RenderPalette.NeonHotPink);
     Raylib.DrawText("Quickhack: Stun (2) / EMP (3)", col2X + 118, boxY + 68, 14, RenderPalette.IceWhite);

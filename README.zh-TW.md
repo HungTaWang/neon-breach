@@ -55,7 +55,7 @@ dotnet run --project src/Game.Desktop
 | 跳躍 / 二段跳 / 蹬牆跳 | `Space` / `W` |
 | 霓虹衝刺（無敵幀） | `Shift` / `K` |
 | 單分子斬 / 彈反雷射 | `J` / 滑鼠左鍵 |
-| Breach Time（駭客慢動作） | 按住 `E` / 滑鼠右鍵 |
+| Breach Time（駭客慢動作） | 按住 `L` / 滑鼠右鍵 |
 | 觸發 Quickhack（短路 / 招牌爆破） | `1` / `2` |
 | 切換無邊框全螢幕 | `F11` / `Alt+Enter` |
 | 重新開始 | `R` |

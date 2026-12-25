@@ -55,7 +55,7 @@ This creates a self-contained `publish/win-x64/NeonBreach.exe` and `publish/Neon
 | Jump / Double Jump / Wall Jump | `Space` / `W` |
 | Neon Dash | `Shift` / `K` |
 | Katana Slash & Laser Parry | `J` / Left Mouse Button |
-| Breach Time (Slow Motion) | Hold `E` / Right Mouse Button |
+| Breach Time (Slow Motion) | Hold `L` / Right Mouse Button |
 | Quickhack: Short Circuit / Overload | `1` / `2` |
 | Borderless Fullscreen | `F11` / `Alt+Enter` |
 | Restart Run | `R` |
