@@ -351,4 +351,29 @@ public sealed class GameWorldTests
     blader.MeleeStrikeTimer = 0.10f;
     Assert.Equal(EnemyAnimState.Slash, EnemyAnimator.Evaluate(blader, 0.16f).State);
   }
+
+  [Fact]
+  public void Sector01HasExtendedLengthAndRichEnemyVariety()
+  {
+    var sector = SectorFactory.CreateSector01();
+    float maxRight = sector.Platforms.Max(p => p.X + p.Width);
+
+    Assert.True(maxRight >= 5200f);
+    Assert.Contains(sector.Platforms, p => p.Kind == PlatformKind.ExtractionPad);
+    Assert.True(sector.Drones.Count >= 14);
+    Assert.Contains(sector.Drones, d => d.Kind == EnemyKind.Trooper);
+    Assert.Contains(sector.Drones, d => d.Kind == EnemyKind.Blader);
+    Assert.Contains(sector.Drones, d => d.Kind == EnemyKind.Gunship);
+
+    // Every ground unit patrol span sits cleanly on a supporting platform
+    foreach (var d in sector.Drones.Where(e => e.Kind is EnemyKind.Trooper or EnemyKind.Blader))
+    {
+      float bottom = d.Y + d.Height;
+      bool supported = sector.Platforms.Any(p =>
+          MathF.Abs(p.Y - bottom) < 1f &&
+          d.PatrolMinX >= p.X &&
+          d.PatrolMaxX + d.Width <= p.X + p.Width);
+      Assert.True(supported, $"Ground enemy at X={d.X}, Y={d.Y} must patrol safely on a platform.");
+    }
+  }
 }

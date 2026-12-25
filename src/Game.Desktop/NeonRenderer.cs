@@ -74,8 +74,7 @@ internal sealed class NeonRenderer : IDisposable
     _clock += dt;
     int sw = Math.Max(320, Raylib.GetScreenWidth());
     int sh = Math.Max(240, Raylib.GetScreenHeight());
-    float camX = Math.Clamp(world.Player.X - (sw * 0.36f), -40f, 2260f);
-    float camY = Math.Clamp(world.Player.Y - (sh * 0.56f), -120f, 90f);
+    (float camX, float camY) = ComputeCameraTarget(world, sw, sh);
     _vfx.Update(dt, world, _steamVents, camX, camY, sw, sh);
   }
 
@@ -83,8 +82,7 @@ internal sealed class NeonRenderer : IDisposable
   {
     EnsureRenderTarget(screenW, screenH);
 
-    float camX = Math.Clamp(world.Player.X - (screenW * 0.36f), -40f, 2260f);
-    float camY = Math.Clamp(world.Player.Y - (screenH * 0.56f), -120f, 90f);
+    (float camX, float camY) = ComputeCameraTarget(world, screenW, screenH);
 
     float shakeX = 0f;
     float shakeY = 0f;
@@ -316,6 +314,20 @@ internal sealed class NeonRenderer : IDisposable
           RenderPalette.IceWhite);
       Raylib.DrawText("Press [R] to run again", (w / 2) - 115, (h / 2) + 42, 20, RenderPalette.CyberGold);
     }
+  }
+
+  private static (float CamX, float CamY) ComputeCameraTarget(GameWorld world, int screenW, int screenH)
+  {
+    float maxWorldX = 0f;
+    foreach (var plat in world.Platforms)
+    {
+      maxWorldX = MathF.Max(maxWorldX, plat.X + plat.Width);
+    }
+
+    float maxCamX = MathF.Max(2260f, maxWorldX - (screenW * 0.72f));
+    float camX = Math.Clamp(world.Player.X - (screenW * 0.36f), -40f, maxCamX);
+    float camY = Math.Clamp(world.Player.Y - (screenH * 0.56f), -120f, 90f);
+    return (camX, camY);
   }
 
   private void EnsureRenderTarget(int w, int h)
