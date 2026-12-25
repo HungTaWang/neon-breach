@@ -460,21 +460,89 @@ internal sealed class VfxRenderer : IDisposable
     Rlgl.EnableBackfaceCulling();
     Raylib.EndShaderMode();
 
+    // Multi-tier Iaijutsu-style neon arc streams (Violet -> HotPink -> CryoCyan -> IceWhite) along cutting edge
+    float flareFade = 1f - (t * 0.45f);
+    DrawIaiStyleSlashArcStreams(cx, cy, s.Facing, tailDeg, headDeg, flareFade, out Vector2 originPos, out Vector2 leadingTipPos);
+
     // Optical forward refraction shockwave ripples ahead of main energy crescent
     DrawForwardRefractionRipples(cx, cy, s.Facing, headDeg, t);
 
-    // Layer 1: Blinding white core & cyan/magenta-violet starburst anchored on cutting crest
-    float flareFade = 1f - (t * 0.45f);
-    Color prismViolet = new(186, 40, 255, 255);
-    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 34f * flareFade, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.56f * flareFade));
-    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 24f * flareFade, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.50f * flareFade));
-    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 14f * flareFade, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.92f * flareFade));
-    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 116f * flareFade, 9.5f * flareFade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.95f * flareFade));
-    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 86f * flareFade, 6.5f * flareFade, 42f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.85f * flareFade));
-    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 82f * flareFade, 6f * flareFade, -42f, RenderPalette.WithAlpha(prismViolet, 0.80f * flareFade));
-    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 64f * flareFade, 5f * flareFade, 16f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f * flareFade));
+    // Layer 1: Dual Iaijutsu-grade starbursts at hilt-origin and cutting tip/crest
+    Color prismViolet = new(184, 36, 255, 255);
+    RenderPalette.DrawOpticalGlow(_glowTex, originPos, 24f * flareFade, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.50f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, originPos, 86f * flareFade, 6.5f * flareFade, 42f, RenderPalette.WithAlpha(prismViolet, 0.65f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, originPos, 86f * flareFade, 6.5f * flareFade, -42f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.62f * flareFade));
+
+    Vector2 focusPos = (burstPeakPos + leadingTipPos) * 0.5f;
+    RenderPalette.DrawOpticalGlow(_glowTex, focusPos, 36f * flareFade, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.68f * flareFade));
+    RenderPalette.DrawOpticalGlow(_glowTex, focusPos, 26f * flareFade, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f * flareFade));
+    RenderPalette.DrawOpticalGlow(_glowTex, focusPos, 15f * flareFade, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.94f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, focusPos, 134f * flareFade, 11f * flareFade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.95f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, focusPos, 96f * flareFade, 7f * flareFade, 45f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.86f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, focusPos, 96f * flareFade, 7f * flareFade, -45f, RenderPalette.WithAlpha(prismViolet, 0.84f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, focusPos, 72f * flareFade, 5.5f * flareFade, 16f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.78f * flareFade));
 
     Raylib.EndBlendMode();
+  }
+
+  private static void DrawIaiStyleSlashArcStreams(
+      float cx,
+      float cy,
+      int facing,
+      float tailDeg,
+      float headDeg,
+      float fade,
+      out Vector2 originPos,
+      out Vector2 tipPos)
+  {
+    const int segs = 22;
+    Color iaiViolet = new(184, 36, 255, 255);
+    originPos = new Vector2(cx, cy);
+    tipPos = originPos;
+
+    Vector2 prevMain = Vector2.Zero;
+    Vector2 prevInner = Vector2.Zero;
+    Vector2 prevOuter = Vector2.Zero;
+
+    for (int i = 0; i <= segs; i++)
+    {
+      float u = i / (float)segs;
+      float deg = tailDeg + ((headDeg - tailDeg) * u);
+      float rad = deg * MathF.PI / 180f;
+      Vector2 dir = new(MathF.Cos(rad) * facing, MathF.Sin(rad));
+
+      // Slight crescent sweep matching main cutting outer rim
+      float bulge = MathF.Sin(MathF.Pow(u, 0.85f) * MathF.PI);
+      float mainR = 51f + (8f * bulge);
+      Vector2 ptMain = new(cx + (dir.X * mainR), cy + (dir.Y * mainR));
+      Vector2 ptInner = new(cx + (dir.X * (mainR - 11f)), cy + (dir.Y * (mainR - 11f)));
+      Vector2 ptOuter = new(cx + (dir.X * (mainR + 9f)), cy + (dir.Y * (mainR + 9f)));
+
+      if (i == 0)
+      {
+        originPos = ptMain;
+      }
+      else
+      {
+        float segAlpha = (0.28f + (0.72f * u)) * fade;
+        Raylib.DrawLineEx(prevMain, ptMain, (6f + (10f * bulge)) * fade, RenderPalette.WithAlpha(iaiViolet, 0.44f * segAlpha));
+        Raylib.DrawLineEx(prevMain, ptMain, (3.5f + (6.5f * bulge)) * fade, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.70f * segAlpha));
+        Raylib.DrawLineEx(prevMain, ptMain, (2.2f + (3.2f * bulge)) * fade, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.88f * segAlpha));
+        if (u >= 0.22f)
+        {
+          Raylib.DrawLineEx(prevMain, ptMain, 2.2f * fade, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.96f * segAlpha));
+        }
+
+        // Parallel secondary high-speed katana streaks mirroring Iaijutsu speedlines
+        Raylib.DrawLineEx(prevInner, ptInner, 1.9f * fade, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f * segAlpha));
+        Raylib.DrawLineEx(prevOuter, ptOuter, 1.9f * fade, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.72f * segAlpha));
+      }
+
+      prevMain = ptMain;
+      prevInner = ptInner;
+      prevOuter = ptOuter;
+      tipPos = ptMain;
+    }
   }
 
   private void SetSlashPalette(Color primary, Color fringe)

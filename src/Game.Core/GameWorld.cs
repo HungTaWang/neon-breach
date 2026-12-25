@@ -591,22 +591,23 @@ public sealed class GameWorld
         _frameEvents.Add(GameEventType.EnemyDown);
       }
 
-      foreach (var proj in _projectiles)
+      if (slashRect is { } projSlash)
       {
-        if (!proj.Active || proj.ReflectedByPlayer) continue;
-        bool parryBySlash = slashRect is { } sr && sr.Intersects(proj.Bounds);
-        bool parryByIai = iaiRect is { } ir && ir.Intersects(proj.Bounds);
-        if (parryBySlash || parryByIai)
+        foreach (var proj in _projectiles)
         {
-          proj.ReflectedByPlayer = true;
-          proj.Vx = -proj.Vx * 1.85f;
-          proj.Vy = -proj.Vy * 1.85f;
-          proj.Lifetime = 2.0f;
-          Parries++;
-          Score += 150;
-          HitStopTimer = GameConfig.HitStopDuration * 1.25f;
-          CameraShakeTimer = 0.14f;
-          _frameEvents.Add(GameEventType.Parry);
+          if (!proj.Active || proj.ReflectedByPlayer) continue;
+          if (projSlash.Intersects(proj.Bounds))
+          {
+            proj.ReflectedByPlayer = true;
+            proj.Vx = -proj.Vx * 1.85f;
+            proj.Vy = -proj.Vy * 1.85f;
+            proj.Lifetime = 2.0f;
+            Parries++;
+            Score += 150;
+            HitStopTimer = GameConfig.HitStopDuration * 1.25f;
+            CameraShakeTimer = 0.14f;
+            _frameEvents.Add(GameEventType.Parry);
+          }
         }
       }
     }

@@ -439,4 +439,29 @@ public sealed class GameWorldTests
     }
     Assert.True(secondEnemy.Alive);
   }
+
+  [Fact]
+  public void IaijutsuDashDoesNotReflectIncomingProjectiles()
+  {
+    var shooter = new EnemyDrone(360f, 346f, 360f, 360f, EnemyKind.Trooper);
+    var world = new GameWorld(CreateFlatArena(shooter));
+    for (int i = 0; i < 5; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+
+    // Wait for Trooper to fire a projectile toward the player
+    for (int i = 0; i < 90 && world.Projectiles.Count == 0; i++)
+    {
+      world.Step(GameConfig.FixedDeltaTime, Idle);
+    }
+    Assert.NotEmpty(world.Projectiles);
+
+    // Iaijutsu dash through the incoming bullet path must NOT reflect it
+    world.Step(GameConfig.FixedDeltaTime, Idle with { DashPressed = true });
+    for (int i = 0; i < 12; i++)
+    {
+      world.Step(GameConfig.FixedDeltaTime, Idle);
+    }
+
+    Assert.Equal(0, world.Parries);
+    Assert.DoesNotContain(world.Projectiles, p => p.ReflectedByPlayer);
+  }
 }
