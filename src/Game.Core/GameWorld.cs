@@ -547,7 +547,7 @@ public sealed class GameWorld
         float dx = playerCenterX - drone.Bounds.CenterX;
         float dy = playerCenterY - drone.Bounds.CenterY;
         float dist = MathF.Sqrt((dx * dx) + (dy * dy));
-        if (dist > 1f && dist < 500f)
+        if (dist > 1f && dist < 500f && MathF.Abs(dy) < 210f)
         {
           float speed = drone.Kind == EnemyKind.Gunship ? 560f : 510f;
           float spawnX = drone.Bounds.CenterX + (drone.Facing * (drone.Width * 0.42f));

@@ -359,12 +359,17 @@ public sealed class GameWorldTests
     float maxRight = sector.Platforms.Max(p => p.X + p.Width);
     var extractionPad = sector.Platforms.Single(p => p.Kind == PlatformKind.ExtractionPad);
 
-    Assert.True(maxRight >= 5800f);
-    Assert.True(extractionPad.Y < 0f);
-    Assert.True(extractionPad.X > 5400f);
+    Assert.True(maxRight >= 3100f);
+    Assert.True(extractionPad.Y <= -200f);
+    Assert.True(extractionPad.X >= 2500f);
+
+    // Z-shaped 3-tier switchback: bottom tier (Y>=350), mid reverse tier (0..220), and high tier (Y<=-100)
+    Assert.Contains(sector.Platforms, p => p.Y >= 350f);
+    Assert.Contains(sector.Platforms, p => p.Y is >= 0f and <= 220f);
+    Assert.Contains(sector.Platforms, p => p.Y <= -100f);
     Assert.Contains(sector.Platforms, p => p.Kind == PlatformKind.CargoCrane);
     Assert.Contains(sector.Platforms, p => p.Kind == PlatformKind.SkyCatwalk);
-    Assert.True(sector.Drones.Count >= 22);
+    Assert.True(sector.Drones.Count >= 24);
     Assert.Contains(sector.Drones, d => d.Kind == EnemyKind.Trooper);
     Assert.Contains(sector.Drones, d => d.Kind == EnemyKind.Blader);
     Assert.Contains(sector.Drones, d => d.Kind == EnemyKind.Gunship);

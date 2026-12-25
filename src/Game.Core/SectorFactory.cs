@@ -15,94 +15,93 @@ public static class SectorFactory
   {
     var platforms = new List<Platform>
         {
-            // Zone 1: Outer Slums Rooftop Approach (Y: 500 -> 340)
-            new(40f, 500f, 440f, 260f, PlatformKind.Rooftop),
-            new(540f, 430f, 290f, 320f, PlatformKind.Rooftop),
-            new(780f, 270f, 52f, 160f, PlatformKind.Rooftop),
-            new(900f, 340f, 400f, 420f, PlatformKind.Rooftop),
-            new(1030f, 200f, 190f, 24f, PlatformKind.MagRail),
+            // TIER 1 (Bottom Level, Left -> Right: X 40 .. 2774, Y 500 -> 110)
+            new(40f, 500f, 420f, 360f, PlatformKind.Rooftop),
+            new(530f, 440f, 310f, 420f, PlatformKind.Rooftop),
+            new(920f, 390f, 360f, 470f, PlatformKind.Rooftop),
+            new(1360f, 450f, 340f, 410f, PlatformKind.Rooftop),
+            new(1780f, 380f, 320f, 480f, PlatformKind.Rooftop),
+            new(2180f, 410f, 400f, 450f, PlatformKind.Rooftop),
+            new(2600f, 300f, 170f, 22f, PlatformKind.CargoCrane),
+            new(2720f, 110f, 54f, 190f, PlatformKind.Rooftop), // East switchback wall-jump shaft
 
-            // Zone 2: Industrial Tower Cranes & Chasm Crossing (Y: 340 -> 220)
-            new(1380f, 300f, 210f, 22f, PlatformKind.CargoCrane),
-            new(1680f, 220f, 220f, 22f, PlatformKind.CargoCrane),
-            new(1990f, 310f, 360f, 460f, PlatformKind.Rooftop),
-            new(2040f, 170f, 190f, 20f, PlatformKind.SkyCatwalk),
+            // TIER 2 (Mid Level, Right -> Left switchback: X 2640 -> 440, Y 165 -> 35)
+            new(2320f, 165f, 320f, 24f, PlatformKind.MagRail),
+            new(1960f, 135f, 280f, 22f, PlatformKind.SkyCatwalk),
+            new(1580f, 160f, 290f, 22f, PlatformKind.CargoCrane),
+            new(1190f, 115f, 300f, 24f, PlatformKind.MagRail),
+            new(820f, 75f, 280f, 22f, PlatformKind.SkyCatwalk),
+            new(440f, 35f, 290f, 24f, PlatformKind.CargoCrane),
 
-            // Zone 3: Mid-City Corporate Atrium & Skybridges (Y: 225 -> 10)
-            new(2430f, 225f, 250f, 24f, PlatformKind.MagRail),
-            new(2760f, 170f, 520f, 540f, PlatformKind.Rooftop),
-            new(2890f, 40f, 230f, 20f, PlatformKind.SkyCatwalk),
-            new(3230f, 10f, 56f, 160f, PlatformKind.Rooftop),
-
-            // Zone 4: High-Altitude Cranes & Suspended Walkways (Y: 160 -> 25)
-            new(3370f, 95f, 240f, 22f, PlatformKind.CargoCrane),
-            new(3690f, 160f, 360f, 560f, PlatformKind.Rooftop),
-            new(4130f, 90f, 240f, 22f, PlatformKind.SkyCatwalk),
-            new(4450f, 25f, 220f, 22f, PlatformKind.MagRail),
-
-            // Zone 5: Apex Fortress Garrison & Upper-Right Extraction (Y: 80 -> -60)
-            new(4750f, 80f, 520f, 620f, PlatformKind.Rooftop),
-            new(4880f, -45f, 210f, 20f, PlatformKind.SkyCatwalk),
-            new(5340f, 5f, 210f, 22f, PlatformKind.CargoCrane),
-            new(5620f, -60f, 400f, 740f, PlatformKind.ExtractionPad),
+            // TIER 3 (West Ascent + Top Level, Left -> Right to Upper-Right Summit: X 120 .. 3220, Y -55 -> -250)
+            new(200f, -55f, 170f, 22f, PlatformKind.CargoCrane),
+            new(120f, -230f, 54f, 175f, PlatformKind.Rooftop), // West switchback wall-jump shaft
+            new(350f, -145f, 340f, 24f, PlatformKind.SkyCatwalk),
+            new(780f, -180f, 270f, 22f, PlatformKind.CargoCrane),
+            new(1140f, -145f, 360f, 24f, PlatformKind.MagRail),
+            new(1590f, -195f, 280f, 22f, PlatformKind.SkyCatwalk),
+            new(1960f, -165f, 380f, 24f, PlatformKind.CargoCrane),
+            new(2430f, -210f, 280f, 22f, PlatformKind.SkyCatwalk),
+            new(2800f, -250f, 420f, 1180f, PlatformKind.ExtractionPad),
         };
 
-    // Rooftop AC/transformer targets for [2] OVERLOAD EMP across all 5 ascending zones
+    // Rooftop & Skybridge AC/transformer EMP nodes distributed across all 3 Z-tiers
     var signs = new List<NeonSign>
         {
             new("AC-01", 74f, 476f, 44f, 24f, "#00f5d4"),
-            new("AC-02", 574f, 406f, 44f, 24f, "#00f5d4"),
-            new("AC-03", 934f, 316f, 44f, 24f, "#00f5d4"),
-            new("AC-04", 2024f, 286f, 44f, 24f, "#00f5d4"),
-            new("AC-05", 2794f, 146f, 44f, 24f, "#00f5d4"),
-            new("AC-06", 3724f, 136f, 44f, 24f, "#00f5d4"),
-            new("AC-07", 4784f, 56f, 44f, 24f, "#00f5d4"),
-            new("AC-08", 5654f, -84f, 44f, 24f, "#00f5d4"),
+            new("AC-02", 954f, 366f, 44f, 24f, "#00f5d4"),
+            new("AC-03", 1814f, 356f, 44f, 24f, "#00f5d4"),
+            new("AC-04", 2214f, 386f, 44f, 24f, "#00f5d4"),
+            new("AC-05", 2000f, 111f, 44f, 24f, "#00f5d4"),
+            new("AC-06", 1230f, 91f, 44f, 24f, "#00f5d4"),
+            new("AC-07", 1180f, -169f, 44f, 24f, "#00f5d4"),
+            new("AC-08", 2000f, -189f, 44f, 24f, "#00f5d4"),
+            new("AC-09", 2834f, -274f, 44f, 24f, "#00f5d4"),
         };
 
-    // Dense corporate garrison: melee Bladers, Trooper squads, and high-hovering Gunships
+    // Dense 3-tier corporate garrison: melee Bladers, Trooper squads, and hovering Gunships
     var drones = new List<EnemyDrone>
         {
-            // Zone 1
-            new(630f, 376f, 560f, 720f, EnemyKind.Trooper),
-            new(1050f, 286f, 920f, 1220f, EnemyKind.Blader),
-            new(1210f, 286f, 1140f, 1255f, EnemyKind.Trooper),
+            // Tier 1 (Left -> Right)
+            new(640f, 386f, 550f, 760f, EnemyKind.Trooper),
+            new(1040f, 336f, 940f, 1210f, EnemyKind.Blader),
+            new(1080f, 255f, 940f, 1240f, EnemyKind.Gunship),
+            new(1520f, 396f, 1380f, 1630f, EnemyKind.Trooper),
+            new(1910f, 326f, 1800f, 2030f, EnemyKind.Blader),
+            new(1900f, 245f, 1790f, 2080f, EnemyKind.Gunship),
+            new(2290f, 356f, 2200f, 2430f, EnemyKind.Blader),
+            new(2460f, 356f, 2390f, 2520f, EnemyKind.Trooper),
 
-            // Zone 2
-            new(1460f, 110f, 1340f, 1660f, EnemyKind.Gunship),
-            new(2100f, 256f, 2010f, 2240f, EnemyKind.Blader),
-            new(2250f, 256f, 2190f, 2305f, EnemyKind.Trooper),
-            new(2140f, 55f, 1980f, 2330f, EnemyKind.Gunship),
+            // Tier 2 (Right -> Left switchback)
+            new(2430f, 111f, 2340f, 2580f, EnemyKind.Blader),
+            new(2060f, 81f, 1980f, 2180f, EnemyKind.Trooper),
+            new(2070f, 5f, 1950f, 2230f, EnemyKind.Gunship),
+            new(1700f, 106f, 1600f, 1810f, EnemyKind.Blader),
+            new(1280f, 61f, 1210f, 1410f, EnemyKind.Trooper),
+            new(1310f, -15f, 1180f, 1470f, EnemyKind.Gunship),
+            new(930f, 21f, 840f, 1040f, EnemyKind.Blader),
+            new(540f, -19f, 460f, 670f, EnemyKind.Trooper),
 
-            // Zone 3
-            new(2540f, 70f, 2380f, 2720f, EnemyKind.Gunship),
-            new(2880f, 116f, 2780f, 3000f, EnemyKind.Blader),
-            new(3050f, 116f, 2980f, 3140f, EnemyKind.Trooper),
-            new(3170f, 116f, 3080f, 3230f, EnemyKind.Blader),
-            new(3010f, -95f, 2780f, 3250f, EnemyKind.Gunship),
-
-            // Zone 4
-            new(3460f, -65f, 3320f, 3680f, EnemyKind.Gunship),
-            new(3800f, 106f, 3710f, 3940f, EnemyKind.Blader),
-            new(3960f, 106f, 3890f, 4005f, EnemyKind.Trooper),
-            new(4240f, -75f, 4080f, 4440f, EnemyKind.Gunship),
-
-            // Zone 5
-            new(4860f, 26f, 4770f, 4990f, EnemyKind.Blader),
-            new(5020f, 26f, 4950f, 5110f, EnemyKind.Trooper),
-            new(5140f, 26f, 5040f, 5225f, EnemyKind.Blader),
-            new(4960f, -99f, 4895f, 5045f, EnemyKind.Trooper),
-            new(4890f, -155f, 4740f, 5060f, EnemyKind.Gunship),
-            new(5140f, -140f, 4960f, 5270f, EnemyKind.Gunship),
-            new(5710f, -114f, 5635f, 5840f, EnemyKind.Blader),
-            new(5870f, -114f, 5790f, 5970f, EnemyKind.Trooper),
-            new(5810f, -220f, 5620f, 5990f, EnemyKind.Gunship),
+            // Tier 3 (Left -> Right to Upper-Right Extraction)
+            new(490f, -199f, 370f, 630f, EnemyKind.Blader),
+            new(880f, -234f, 800f, 990f, EnemyKind.Trooper),
+            new(870f, -310f, 760f, 1030f, EnemyKind.Gunship),
+            new(1250f, -199f, 1160f, 1380f, EnemyKind.Blader),
+            new(1390f, -199f, 1330f, 1440f, EnemyKind.Trooper),
+            new(1690f, -325f, 1560f, 1850f, EnemyKind.Gunship),
+            new(2090f, -219f, 1980f, 2220f, EnemyKind.Blader),
+            new(2240f, -219f, 2170f, 2285f, EnemyKind.Trooper),
+            new(2110f, -305f, 1950f, 2320f, EnemyKind.Gunship),
+            new(2540f, -264f, 2450f, 2650f, EnemyKind.Blader),
+            new(2890f, -304f, 2815f, 3020f, EnemyKind.Blader),
+            new(3060f, -304f, 2980f, 3150f, EnemyKind.Trooper),
+            new(2990f, -390f, 2800f, 3190f, EnemyKind.Gunship),
         };
 
     return new SectorLayout(
-        SpawnX: 110f,
+        SpawnX: 100f,
         SpawnY: 452f,
-        PitDeathY: 880f,
+        PitDeathY: 860f,
         Platforms: platforms,
         Signs: signs,
         Drones: drones);

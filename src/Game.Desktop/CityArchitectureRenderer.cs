@@ -60,6 +60,26 @@ internal static class CityArchitectureRenderer
     // 1. Inter-building overhead steel catwalks & angled diagonal alley bridges between neighboring rooftops
     DrawAlleyBridgesBetweenBuildings(world.Platforms);
 
+    // Subtle holographic switchback chevron beacons on tall turnaround wall-jump shafts
+    foreach (var p in world.Platforms)
+    {
+      if (p.Kind == PlatformKind.Rooftop && p.Width < 90f && p.Height > p.Width)
+      {
+        bool turnLeft = p.X > 1500f;
+        float arrowY = p.Y + 26f;
+        float arrowX = turnLeft ? p.X - 24f : p.X + p.Width + 24f;
+        float dirSign = turnLeft ? -1f : 1f;
+        float pulse = 0.45f + (0.45f * MathF.Sin((clock * 4.5f) + p.Y));
+        Color guideCol = RenderPalette.WithAlpha(RenderPalette.CryoCyan, pulse);
+        for (int c = 0; c < 2; c++)
+        {
+          float cx = arrowX + (dirSign * c * 10f);
+          Raylib.DrawLineEx(new Vector2(cx - (dirSign * 6f), arrowY - 7f), new Vector2(cx + (dirSign * 4f), arrowY), 2.2f, guideCol);
+          Raylib.DrawLineEx(new Vector2(cx + (dirSign * 4f), arrowY), new Vector2(cx - (dirSign * 6f), arrowY + 7f), 2.2f, guideCol);
+        }
+      }
+    }
+
     int towerIndex = 0;
     foreach (var p in world.Platforms)
     {
@@ -609,13 +629,14 @@ internal static class CityArchitectureRenderer
     Color hazardYellow = new(210, 154, 26, 235);
     Color cableSteel = new(44, 52, 62, 230);
 
-    // Tall rear vertical support mast descending into lower haze
+    // Tall rear vertical support mast descending into mist (shortened on upper-tier cranes to stay clear of lower tiers)
     float mastX = p.X + 26f;
-    Raylib.DrawRectangle((int)mastX - 9, (int)(p.Y - 46f), 18, 920, new Color(18, 22, 28, 244));
-    for (float my = p.Y - 38f; my < p.Y + 620f; my += 28f)
+    int mastHeight = p.Y < 260f ? 210 : 820;
+    Raylib.DrawRectangle((int)mastX - 8, (int)(p.Y - 46f), 16, mastHeight, new Color(18, 22, 28, 232));
+    for (float my = p.Y - 38f; my < p.Y + mastHeight - 46f; my += 28f)
     {
-      Raylib.DrawLineEx(new Vector2(mastX - 8f, my), new Vector2(mastX + 8f, my + 24f), 1.6f, cableSteel);
-      Raylib.DrawLineEx(new Vector2(mastX + 8f, my), new Vector2(mastX - 8f, my + 24f), 1.6f, cableSteel);
+      Raylib.DrawLineEx(new Vector2(mastX - 7f, my), new Vector2(mastX + 7f, my + 24f), 1.6f, cableSteel);
+      Raylib.DrawLineEx(new Vector2(mastX + 7f, my), new Vector2(mastX - 7f, my + 24f), 1.6f, cableSteel);
     }
 
     // Upper A-frame peak & angled tension cables holding the crane boom
