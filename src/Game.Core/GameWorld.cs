@@ -21,6 +21,8 @@ public sealed class GameWorld
   private float _spawnY;
   private float _pitDeathY;
   private float _afterimageSpawnTimer;
+  private float _playerAnimTime;
+  private int _afterimageSequence;
 
   public GameWorld(SectorLayout? layout = null)
   {
@@ -37,6 +39,7 @@ public sealed class GameWorld
 
   public RunStatus Status { get; private set; } = RunStatus.Playing;
   public float ElapsedSeconds { get; private set; }
+  public float PlayerAnimTime => _playerAnimTime;
   public float HitStopTimer { get; private set; }
   public float CameraShakeTimer { get; private set; }
   public int Score { get; private set; }
@@ -81,6 +84,9 @@ public sealed class GameWorld
 
     Status = RunStatus.Playing;
     ElapsedSeconds = 0f;
+    _playerAnimTime = 0f;
+    _afterimageSpawnTimer = 0f;
+    _afterimageSequence = 0;
     HitStopTimer = 0f;
     CameraShakeTimer = 0f;
     Score = 0;
@@ -173,6 +179,7 @@ public sealed class GameWorld
 
     float worldDt = dt * TimeScale;
     ElapsedSeconds += worldDt;
+    _playerAnimTime += dt;
 
     UpdatePlayer(dt, input);
     UpdateDrones(worldDt);
@@ -291,8 +298,8 @@ public sealed class GameWorld
       _afterimageSpawnTimer -= dt;
       if (_afterimageSpawnTimer <= 0f)
       {
-        _afterimages.Add(new Afterimage(Player.X, Player.Y, 0.85f, true, Player.Facing));
-        _afterimageSpawnTimer = 0.025f;
+        SpawnAfterimage(0.88f, isDash: true, isBreach: Player.BreachActive);
+        _afterimageSpawnTimer = 0.024f;
       }
     }
     else
@@ -325,7 +332,7 @@ public sealed class GameWorld
           Player.Vy = GameConfig.JumpVelocity * 0.92f;
           Player.AirJumpsRemaining--;
           Player.JumpBufferTimer = 0f;
-          _afterimages.Add(new Afterimage(Player.X, Player.Y, 0.65f, false, Player.Facing));
+          SpawnAfterimage(0.65f, isDash: false, isBreach: Player.BreachActive);
           _frameEvents.Add(GameEventType.Jump);
         }
       }
@@ -338,6 +345,26 @@ public sealed class GameWorld
     }
 
     MoveAndCollidePlayer(dt);
+
+    if (!Player.IsDashing)
+    {
+      // Sandevistan-style rainbow trail while moving or slashing in Breach Time (evaluated post-collision)
+      bool isMovingInBreach = Player.BreachActive &&
+          (((Player.Vx * Player.Vx) + (Player.Vy * Player.Vy) > 400f) || Player.IsSlashing);
+      if (isMovingInBreach)
+      {
+        _afterimageSpawnTimer -= dt;
+        if (_afterimageSpawnTimer <= 0f)
+        {
+          SpawnAfterimage(0.92f, isDash: false, isBreach: true);
+          _afterimageSpawnTimer = 0.026f;
+        }
+      }
+      else
+      {
+        _afterimageSpawnTimer = 0f;
+      }
+    }
   }
 
   private void MoveAndCollidePlayer(float dt)
@@ -412,7 +439,9 @@ public sealed class GameWorld
         continue;
       }
 
-      float patrolSpeed = drone.Kind == EnemyKind.Trooper ? 68f : 96f;
+      float patrolSpeed = drone.Kind == EnemyKind.Trooper
+          ? GameConfig.TrooperPatrolSpeed
+          : GameConfig.GunshipPatrolSpeed;
       drone.X += drone.PatrolDir * patrolSpeed * worldDt;
       if (drone.X <= drone.PatrolMinX)
       {
@@ -588,11 +617,27 @@ public sealed class GameWorld
     }
   }
 
+  private void SpawnAfterimage(float alpha, bool isDash, bool isBreach)
+  {
+    var anim = PlayerAnimator.Evaluate(Player, _playerAnimTime);
+    _afterimages.Add(new Afterimage(
+        Player.X,
+        Player.Y,
+        alpha,
+        isDash,
+        Player.Facing,
+        isBreach,
+        _afterimageSequence++,
+        anim.State,
+        anim.FrameIndex));
+  }
+
   private void UpdateAfterimages(float dt)
   {
     for (int i = _afterimages.Count - 1; i >= 0; i--)
     {
-      var nextAlpha = _afterimages[i].Alpha - (dt * 4.5f);
+      float fadeRate = _afterimages[i].IsBreach ? 2.6f : 4.5f;
+      var nextAlpha = _afterimages[i].Alpha - (dt * fadeRate);
       if (nextAlpha <= 0f)
       {
         _afterimages.RemoveAt(i);

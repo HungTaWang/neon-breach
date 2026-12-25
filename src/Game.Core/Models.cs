@@ -105,7 +105,16 @@ public sealed class Projectile
   public RectF Bounds => new(X - 6f, Y - 6f, 12f, 12f);
 }
 
-public sealed record Afterimage(float X, float Y, float Alpha, bool IsDash, int Facing);
+public sealed record Afterimage(
+    float X,
+    float Y,
+    float Alpha,
+    bool IsDash,
+    int Facing,
+    bool IsBreach = false,
+    int HueIndex = 0,
+    PlayerAnimState AnimState = PlayerAnimState.Dash,
+    int AnimFrame = 3);
 
 public sealed record SlashArc(float X, float Y, float Width, float Height, int Facing);
 

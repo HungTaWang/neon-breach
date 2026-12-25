@@ -63,6 +63,18 @@ internal sealed class NeonRenderer : IDisposable
   private static readonly Color NeonViolet = new(168, 85, 247, 255);
   private static readonly Color NeonAmber = new(255, 209, 102, 255);
 
+  private static readonly Color[] SandevistanPalette =
+  [
+    new(0, 245, 212, 255),   // Neon Cyan
+    new(56, 189, 248, 255),  // Cyber Blue
+    new(139, 92, 246, 255),  // Electric Violet
+    new(255, 42, 157, 255),  // Hot Magenta
+    new(255, 94, 58, 255),   // Neon Coral
+    new(255, 209, 102, 255), // Cyber Amber
+    new(132, 255, 77, 255),  // Acid Lime
+    new(0, 255, 170, 255),   // Plasma Mint
+  ];
+
   public NeonRenderer()
   {
     _backdropTex = LoadEmbeddedTexture("backdrop_warzone.png");
@@ -424,14 +436,28 @@ internal sealed class NeonRenderer : IDisposable
     for (int i = 0; i < world.Afterimages.Count; i++)
     {
       var a = world.Afterimages[i];
-      byte alpha = (byte)Math.Clamp(a.Alpha * 165f, 0f, 255f);
-      // Alternating neon cyan / hot magenta ghost silhouettes for cyberpunk chromatic motion trails
-      Color baseTint = (i % 2 == 0) ? NeonCyan : NeonMagenta;
+      Color baseTint = a.IsBreach
+          ? SandevistanPalette[a.HueIndex % SandevistanPalette.Length]
+          : ((i % 2 == 0) ? NeonCyan : NeonMagenta);
+
+      byte alpha = (byte)Math.Clamp(a.Alpha * (a.IsBreach ? 190f : 165f), 0f, 255f);
       var tint = new Color(baseTint.R, baseTint.G, baseTint.B, alpha);
 
-      int cellW = _runnerRunTex.Width / PlayerAnimator.RunFrameCount;
-      var dst = ComputeCellBox(a.X, a.Y, GameConfig.PlayerWidth, GameConfig.PlayerHeight, cellW, _runnerRunTex.Height, targetDrawHeight: 68f);
-      DrawSheetFrame(_runnerRunTex, 3, PlayerAnimator.RunFrameCount, dst, facingRight: a.Facing > 0, tint);
+      var (tex, frameCount, drawHeight) = ResolvePlayerSprite(a.AnimState);
+      int cellW = tex.Width / frameCount;
+      int frameIdx = Math.Clamp(a.AnimFrame, 0, frameCount - 1);
+      var dst = ComputeCellBox(a.X, a.Y, GameConfig.PlayerWidth, GameConfig.PlayerHeight, cellW, tex.Height, drawHeight);
+
+      DrawSheetFrame(tex, frameIdx, frameCount, dst, facingRight: a.Facing > 0, tint);
+
+      if (a.IsBreach)
+      {
+        byte glowAlpha = (byte)Math.Clamp(a.Alpha * 135f, 0f, 255f);
+        var glowTint = new Color(baseTint.R, baseTint.G, baseTint.B, glowAlpha);
+        Raylib.BeginBlendMode(BlendMode.Additive);
+        DrawSheetFrame(tex, frameIdx, frameCount, dst, facingRight: a.Facing > 0, glowTint);
+        Raylib.EndBlendMode();
+      }
 
       if (a.IsDash)
       {
@@ -508,16 +534,10 @@ internal sealed class NeonRenderer : IDisposable
       return;
     }
 
-    var anim = PlayerAnimator.Evaluate(pl, world.ElapsedSeconds);
-    Texture2D tex = anim.State switch
-    {
-      PlayerAnimState.Slash => _runnerSlashTex,
-      PlayerAnimState.Run or PlayerAnimState.Jump or PlayerAnimState.Fall or PlayerAnimState.Dash => _runnerRunTex,
-      _ => _runnerTex,
-    };
+    var anim = PlayerAnimator.Evaluate(pl, world.PlayerAnimTime);
+    var (tex, _, drawHeight) = ResolvePlayerSprite(anim.State);
 
     int cellW = tex.Width / anim.FrameCount;
-    float drawHeight = anim.State == PlayerAnimState.Slash ? 74f : 68f;
     var dst = ComputeCellBox(pl.X, pl.Y, GameConfig.PlayerWidth, GameConfig.PlayerHeight, cellW, tex.Height, drawHeight);
 
     // Subtle cyan neon outline rim when dashing
@@ -542,6 +562,14 @@ internal sealed class NeonRenderer : IDisposable
       Raylib.DrawRingLines(new Vector2(cx, cy), 42f, 60f, startAngle + 10f, endAngle - 10f, 20, new Color(235, 255, 255, 245));
     }
   }
+
+  private (Texture2D Texture, int FrameCount, float DrawHeight) ResolvePlayerSprite(PlayerAnimState state) =>
+      state switch
+      {
+        PlayerAnimState.Slash => (_runnerSlashTex, PlayerAnimator.SlashFrameCount, 74f),
+        PlayerAnimState.Idle or PlayerAnimState.WallSlide => (_runnerTex, 1, 68f),
+        _ => (_runnerRunTex, PlayerAnimator.RunFrameCount, 68f),
+      };
 
   private void DrawShockwaves()
   {

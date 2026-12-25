@@ -239,4 +239,35 @@ public sealed class GameWorldTests
     var gunship = new EnemyDrone(200f, 220f, 120f, 300f, EnemyKind.Gunship);
     Assert.Equal(EnemyAnimState.Idle, EnemyAnimator.Evaluate(gunship, 0.16f).State);
   }
+
+  [Fact]
+  public void BreachTimeMovementSpawnsSandevistanAfterimagesAndEnemiesPatrolSlowly()
+  {
+    var trooper = new EnemyDrone(500f, 346f, 200f, 600f, EnemyKind.Trooper);
+    var world = new GameWorld(CreateFlatArena(trooper));
+
+    // Ground the player first
+    for (int i = 0; i < 6; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+
+    // Standing still in Breach Time should not spawn stacked afterimages
+    world.Step(GameConfig.FixedDeltaTime, Idle with { BreachHeld = true });
+    Assert.Empty(world.Afterimages);
+
+    // Moving during Breach Time leaves multi-hue Sandevistan ghosts
+    for (int i = 0; i < 12; i++)
+    {
+      world.Step(GameConfig.FixedDeltaTime, Idle with { BreachHeld = true, MoveX = 1f });
+    }
+
+    Assert.True(world.Afterimages.Count >= 3);
+    Assert.All(world.Afterimages, a => Assert.True(a.IsBreach));
+    Assert.True(world.Afterimages.Select(a => a.HueIndex).Distinct().Count() >= 3);
+
+    // Trooper patrol speed matches tuned deliberate pace under normal time
+    var patrolWorld = new GameWorld(CreateFlatArena(new EnemyDrone(500f, 346f, 200f, 600f, EnemyKind.Trooper)));
+    float beforeX = patrolWorld.Drones[0].X;
+    for (int i = 0; i < 60; i++) patrolWorld.Step(GameConfig.FixedDeltaTime, Idle);
+    float movedDistance = MathF.Abs(patrolWorld.Drones[0].X - beforeX);
+    Assert.InRange(movedDistance, GameConfig.TrooperPatrolSpeed - 1f, GameConfig.TrooperPatrolSpeed + 1f);
+  }
 }

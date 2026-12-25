@@ -13,7 +13,7 @@ public readonly record struct EnemyAnimationFrame(EnemyAnimState State, int Fram
 public static class EnemyAnimator
 {
   public const int WalkFrameCount = 6;
-  public const float WalkFramesPerSecond = 8.5f;
+  public const float WalkFramesPerSecond = 5.5f;
 
   public static EnemyAnimationFrame Evaluate(EnemyDrone enemy, float animTimeSeconds)
   {

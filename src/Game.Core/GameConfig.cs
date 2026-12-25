@@ -40,4 +40,8 @@ public static class GameConfig
   public const int OverloadCost = 3;
   public const float HackRange = 460f;
   public const float OverloadExplosionRadius = 210f;
+
+  // Enemies
+  public const float TrooperPatrolSpeed = 38f;
+  public const float GunshipPatrolSpeed = 58f;
 }
