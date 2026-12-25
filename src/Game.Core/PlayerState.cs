@@ -24,14 +24,23 @@ public sealed class PlayerState
 
   public float SlashTimer { get; set; }
   public float SlashCooldown { get; set; }
+  public int SlashAttackId { get; set; }
+  public int IaiDashAttackId { get; set; }
 
   public bool BreachActive { get; set; }
   public float Ram { get; set; } = GameConfig.MaxRam;
   public int Health { get; set; } = GameConfig.MaxHealth;
+  public float NeuralHeatTimer { get; set; }
+  public int NeuralHeatTier { get; set; }
+  public float NeuralHeatDrainCooldown { get; set; }
 
   public bool IsDashing => DashTimer > 0f;
   public bool IsSlashing => SlashTimer > 0f;
   public bool IsInvulnerable => IsDashing || InvulnerableTimer > 0f;
+  public bool IsNeuralHeatActive => NeuralHeatTimer > 0f && NeuralHeatTier > 0;
+  public float EffectiveMoveSpeed => GameConfig.MoveSpeed * (1f + (IsNeuralHeatActive ? NeuralHeatTier * 0.18f : 0f));
+  public int CurrentSlashDamage => GameConfig.BaseSlashDamage + (IsNeuralHeatActive ? NeuralHeatTier : 0);
+  public int CurrentIaijutsuDamage => GameConfig.IaijutsuBaseDamage + (IsNeuralHeatActive ? NeuralHeatTier : 0);
 
   public RectF Bounds => new(X, Y, GameConfig.PlayerWidth, GameConfig.PlayerHeight);
 

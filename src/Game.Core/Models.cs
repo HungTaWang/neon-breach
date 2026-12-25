@@ -75,12 +75,24 @@ public sealed class EnemyDrone
     PatrolMinX = patrolMinX;
     PatrolMaxX = patrolMaxX;
     Kind = kind;
+    MaxHealth = kind switch
+    {
+      EnemyKind.Blader => GameConfig.BladerMaxHealth,
+      EnemyKind.Trooper => GameConfig.TrooperMaxHealth,
+      _ => GameConfig.GunshipMaxHealth,
+    };
+    Health = MaxHealth;
     FireCooldown = 1.1f;
   }
 
   public float X { get; set; }
   public float Y { get; set; }
   public EnemyKind Kind { get; }
+  public int MaxHealth { get; }
+  public int Health { get; set; }
+  public float HitFlashTimer { get; set; }
+  public int LastHitSlashId { get; set; }
+  public int LastHitIaiDashId { get; set; }
   public float Width => Kind == EnemyKind.Gunship ? 72f : 34f;
   public float Height => Kind == EnemyKind.Gunship ? 36f : 54f;
   public float PatrolMinX { get; }
@@ -143,7 +155,9 @@ public enum GameEventType
   Parry,
   EnemyFired,
   EnemyMeleeStrike,
+  EnemyHit,
   EnemyDown,
+  NeuralHeatSurge,
   QuickhackShortCircuit,
   QuickhackOverload,
   PlayerHit,

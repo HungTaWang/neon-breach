@@ -81,9 +81,14 @@ public sealed class GameWorld
     Player.InvulnerableTimer = 0f;
     Player.SlashTimer = 0f;
     Player.SlashCooldown = 0f;
+    Player.SlashAttackId = 0;
+    Player.IaiDashAttackId = 0;
     Player.BreachActive = false;
     Player.Ram = GameConfig.MaxRam;
     Player.Health = GameConfig.MaxHealth;
+    Player.NeuralHeatTimer = 0f;
+    Player.NeuralHeatTier = 0;
+    Player.NeuralHeatDrainCooldown = 0f;
 
     Status = RunStatus.Playing;
     ElapsedSeconds = 0f;
@@ -193,13 +198,46 @@ public sealed class GameWorld
 
   private void UpdateBreachAndRam(float dt, bool breachHeld)
   {
-    if (breachHeld && Player.Ram > 0.05f)
+    if (Player.NeuralHeatTimer > 0f)
     {
-      Player.BreachActive = true;
-      Player.Ram = MathF.Max(0f, Player.Ram - (GameConfig.BreachDrainPerSecond * dt));
-      if (Player.Ram <= 0.01f)
+      Player.NeuralHeatTimer = MathF.Max(0f, Player.NeuralHeatTimer - dt);
+      if (Player.NeuralHeatTimer <= 0f)
       {
-        Player.BreachActive = false;
+        Player.NeuralHeatTier = 0;
+      }
+    }
+
+    if (Player.NeuralHeatDrainCooldown > 0f)
+    {
+      Player.NeuralHeatDrainCooldown = MathF.Max(0f, Player.NeuralHeatDrainCooldown - dt);
+    }
+
+    if (breachHeld)
+    {
+      if (Player.Ram > 0.05f)
+      {
+        Player.BreachActive = true;
+        Player.Ram = MathF.Max(0f, Player.Ram - (GameConfig.BreachDrainPerSecond * dt));
+      }
+
+      if (Player.Ram <= 0.05f)
+      {
+        Player.Ram = 0f;
+        if (Player.Health > 1 && Player.NeuralHeatDrainCooldown <= 0f)
+        {
+          // Burn 1 HP to force Neural Heat Overdrive when RAM bottoms out
+          Player.Health -= 1;
+          Player.NeuralHeatTier = Math.Min(GameConfig.MaxNeuralHeatTier, Player.NeuralHeatTier + 1);
+          Player.NeuralHeatTimer = GameConfig.NeuralHeatDuration;
+          Player.NeuralHeatDrainCooldown = GameConfig.NeuralHeatPulseInterval;
+          Player.BreachActive = true;
+          CameraShakeTimer = 0.16f;
+          _frameEvents.Add(GameEventType.NeuralHeatSurge);
+        }
+        else
+        {
+          Player.BreachActive = Player.NeuralHeatDrainCooldown > 0.45f && Player.IsNeuralHeatActive;
+        }
       }
     }
     else
@@ -244,9 +282,7 @@ public sealed class GameWorld
           float dy = drone.Bounds.CenterY - sign.Bounds.CenterY;
           if ((dx * dx) + (dy * dy) <= radiusSq)
           {
-            drone.Alive = false;
-            Score += 250;
-            _frameEvents.Add(GameEventType.EnemyDown);
+            ApplyDamageToEnemy(drone, GameConfig.BladerMaxHealth, 0, fromIaijutsu: false, killBonus: 250);
           }
         }
       }
@@ -283,22 +319,25 @@ public sealed class GameWorld
     {
       Player.SlashTimer = GameConfig.SlashDuration;
       Player.SlashCooldown = GameConfig.SlashCooldown;
+      Player.SlashAttackId++;
       _frameEvents.Add(GameEventType.Slash);
     }
 
     if (input.DashPressed && Player.DashCooldown <= 0f)
     {
+      float dashSpeed = GameConfig.DashSpeed * (Player.IsNeuralHeatActive ? 1.15f : 1f);
       Player.DashStartX = Player.Bounds.CenterX;
       Player.DashStartY = Player.Bounds.CenterY;
       Player.DashTimer = GameConfig.DashDuration;
       Player.DashCooldown = GameConfig.DashCooldown;
-      Player.Vx = Player.Facing * GameConfig.DashSpeed;
+      Player.Vx = Player.Facing * dashSpeed;
       Player.Vy = 0f;
 
       if (Player.Ram >= GameConfig.DashIaijutsuCost)
       {
         Player.Ram -= GameConfig.DashIaijutsuCost;
         Player.IsIaijutsuDashing = true;
+        Player.IaiDashAttackId++;
         _frameEvents.Add(GameEventType.IaijutsuDash);
       }
       else
@@ -318,13 +357,13 @@ public sealed class GameWorld
       _afterimageSpawnTimer -= dt;
       if (_afterimageSpawnTimer <= 0f)
       {
-        SpawnAfterimage(0.88f, isDash: true, isBreach: Player.BreachActive);
+        SpawnAfterimage(0.88f, isDash: true, isBreach: Player.BreachActive || Player.IsNeuralHeatActive);
         _afterimageSpawnTimer = 0.052f;
       }
     }
     else
     {
-      float targetVx = input.MoveX * GameConfig.MoveSpeed;
+      float targetVx = input.MoveX * Player.EffectiveMoveSpeed;
       float accel = Player.Grounded ? GameConfig.GroundAcceleration : GameConfig.AirAcceleration;
       Player.Vx = MoveTowards(Player.Vx, targetVx, accel * dt);
 
@@ -453,6 +492,11 @@ public sealed class GameWorld
         drone.MuzzleFlashTimer = MathF.Max(0f, drone.MuzzleFlashTimer - worldDt);
       }
 
+      if (drone.HitFlashTimer > 0f)
+      {
+        drone.HitFlashTimer = MathF.Max(0f, drone.HitFlashTimer - worldDt);
+      }
+
       if (drone.StunTimer > 0f)
       {
         drone.StunTimer = MathF.Max(0f, drone.StunTimer - worldDt);
@@ -557,7 +601,7 @@ public sealed class GameWorld
     var slash = Player.CurrentSlashArc;
     RectF? slashRect = slash is { } s ? new RectF(s.X, s.Y, s.Width, s.Height) : null;
 
-    // 1. Katana slash & Iaijutsu dash destroy drones, clash enemy blades, & parry incoming projectiles
+    // 1. Katana slash & Iaijutsu dash damage/destroy enemies; only normal slash parries projectiles
     var iaiRect = Player.CurrentIaijutsuBounds;
     if (slashRect is not null || iaiRect is not null)
     {
@@ -565,11 +609,20 @@ public sealed class GameWorld
       {
         if (!drone.Alive) continue;
 
-        bool hitByIai = iaiRect is { } ir && ir.Intersects(drone.Bounds);
-        bool hitBySlash = slashRect is { } sr && (sr.Intersects(drone.Bounds) || (drone.CurrentMeleeSlashBounds is { } eb && sr.Intersects(eb)));
+        bool hitByIai = iaiRect is { } ir && drone.LastHitIaiDashId != Player.IaiDashAttackId && ir.Intersects(drone.Bounds);
+        bool hitBySlash = !hitByIai && slashRect is { } sr && drone.LastHitSlashId != Player.SlashAttackId &&
+            (sr.Intersects(drone.Bounds) || (drone.CurrentMeleeSlashBounds is { } eb && sr.Intersects(eb)));
         if (!hitByIai && !hitBySlash) continue;
 
-        if (!hitByIai && drone.Kind == EnemyKind.Blader && drone.IsMeleeStriking)
+        if (hitByIai)
+        {
+          drone.LastHitIaiDashId = Player.IaiDashAttackId;
+          ApplyDamageToEnemy(drone, Player.CurrentIaijutsuDamage, Player.Facing, fromIaijutsu: true, killBonus: 250);
+          continue;
+        }
+
+        drone.LastHitSlashId = Player.SlashAttackId;
+        if (drone.Kind == EnemyKind.Blader && drone.IsMeleeStriking)
         {
           drone.MeleeWindupTimer = 0f;
           drone.MeleeStrikeTimer = 0f;
@@ -584,11 +637,7 @@ public sealed class GameWorld
           continue;
         }
 
-        drone.Alive = false;
-        Score += hitByIai ? 250 : 200;
-        HitStopTimer = GameConfig.HitStopDuration;
-        CameraShakeTimer = hitByIai ? 0.15f : 0.12f;
-        _frameEvents.Add(GameEventType.EnemyDown);
+        ApplyDamageToEnemy(drone, Player.CurrentSlashDamage, Player.Facing, fromIaijutsu: false, killBonus: 200);
       }
 
       if (slashRect is { } projSlash)
@@ -623,11 +672,8 @@ public sealed class GameWorld
         {
           if (drone.Alive && proj.Bounds.Intersects(drone.Bounds))
           {
-            drone.Alive = false;
             proj.Active = false;
-            Score += 300;
-            CameraShakeTimer = 0.16f;
-            _frameEvents.Add(GameEventType.EnemyDown);
+            ApplyDamageToEnemy(drone, 2, MathF.Sign(proj.Vx), fromIaijutsu: false, killBonus: 300);
             break;
           }
         }
@@ -738,6 +784,31 @@ public sealed class GameWorld
         Player.Vy = 0f;
       }
     }
+  }
+
+  private void ApplyDamageToEnemy(EnemyDrone drone, int damage, int knockDir, bool fromIaijutsu, int killBonus)
+  {
+    drone.Health = Math.Max(0, drone.Health - Math.Max(1, damage));
+    drone.HitFlashTimer = 0.14f;
+
+    if (drone.Health <= 0)
+    {
+      drone.Alive = false;
+      Score += killBonus;
+      HitStopTimer = GameConfig.HitStopDuration;
+      CameraShakeTimer = fromIaijutsu ? 0.15f : 0.12f;
+      _frameEvents.Add(GameEventType.EnemyDown);
+      return;
+    }
+
+    if (knockDir != 0)
+    {
+      drone.X = Math.Clamp(drone.X + (knockDir * 14f), drone.PatrolMinX, drone.PatrolMaxX);
+    }
+
+    HitStopTimer = GameConfig.HitStopDuration * 0.55f;
+    CameraShakeTimer = 0.08f;
+    _frameEvents.Add(GameEventType.EnemyHit);
   }
 
   private void DamagePlayer(int amount)

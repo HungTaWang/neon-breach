@@ -29,6 +29,7 @@ internal sealed class NeonRenderer : IDisposable
   private readonly Raylib_cs.Shader _bloomShader;
   private readonly int _locResolution;
   private readonly int _locBreachAmount;
+  private readonly int _locNeuralHeat;
   private readonly int _locTimeSec;
 
   private readonly CityBackdropRenderer _backdrop = new();
@@ -62,6 +63,7 @@ internal sealed class NeonRenderer : IDisposable
     _bloomShader = Raylib.LoadShaderFromMemory(null, LoadEmbeddedText("bloom.fs"));
     _locResolution = Raylib.GetShaderLocation(_bloomShader, "resolution");
     _locBreachAmount = Raylib.GetShaderLocation(_bloomShader, "breachAmount");
+    _locNeuralHeat = Raylib.GetShaderLocation(_bloomShader, "neuralHeat");
     _locTimeSec = Raylib.GetShaderLocation(_bloomShader, "timeSec");
 
     _vfx = new VfxRenderer(LoadEmbeddedText("afterimage.fs"), LoadEmbeddedText("slash.fs"), _glowTex, _flareTex);
@@ -135,8 +137,12 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.BeginDrawing();
     Raylib.ClearBackground(Color.Black);
 
+    float heatRatio = world.Player.IsNeuralHeatActive
+        ? Math.Clamp(world.Player.NeuralHeatTier / (float)GameConfig.MaxNeuralHeatTier, 0.35f, 1f)
+        : 0f;
     Raylib.SetShaderValue(_bloomShader, _locResolution, new Vector2(screenW, screenH), ShaderUniformDataType.Vec2);
     Raylib.SetShaderValue(_bloomShader, _locBreachAmount, world.Player.BreachActive ? 1.0f : 0.0f, ShaderUniformDataType.Float);
+    Raylib.SetShaderValue(_bloomShader, _locNeuralHeat, heatRatio, ShaderUniformDataType.Float);
     Raylib.SetShaderValue(_bloomShader, _locTimeSec, _clock, ShaderUniformDataType.Float);
 
     Raylib.BeginShaderMode(_bloomShader);
@@ -162,7 +168,9 @@ internal sealed class NeonRenderer : IDisposable
     {
       if (!d.Alive) continue;
 
-      Color tint = d.StunTimer > 0f ? new Color(255, 220, 128, 255) : Color.White;
+      Color tint = d.HitFlashTimer > 0f
+          ? new Color(255, 190, 210, 255)
+          : (d.StunTimer > 0f ? new Color(255, 220, 128, 255) : Color.White);
 
       if (d.Kind == EnemyKind.Trooper || d.Kind == EnemyKind.Blader)
       {
@@ -196,9 +204,33 @@ internal sealed class NeonRenderer : IDisposable
         Raylib.EndBlendMode();
       }
 
+      // Identical-width floating health bar above every enemy (melee Bladers carry 4 segments vs ranged 2)
+      const int barW = 36;
+      const int barH = 4;
+      int barX = (int)(d.Bounds.CenterX - (barW * 0.5f));
+      int barY = (int)(d.Y - 12f);
+      float hpRatio = Math.Clamp(d.Health / (float)Math.Max(1, d.MaxHealth), 0f, 1f);
+      int fillW = (int)MathF.Round(barW * hpRatio);
+      Color fillColor = d.Kind == EnemyKind.Blader
+          ? new Color(255, 58, 92, 242)
+          : new Color(255, 118, 48, 238);
+
+      Raylib.DrawRectangle(barX - 1, barY - 1, barW + 2, barH + 2, new Color(8, 12, 20, 225));
+      Raylib.DrawRectangle(barX, barY, barW, barH, new Color(28, 34, 46, 230));
+      if (fillW > 0)
+      {
+        Raylib.DrawRectangle(barX, barY, fillW, barH, fillColor);
+      }
+
+      for (int seg = 1; seg < d.MaxHealth; seg++)
+      {
+        int sx = barX + ((barW * seg) / d.MaxHealth);
+        Raylib.DrawLine(sx, barY, sx, barY + barH, new Color(8, 12, 20, 235));
+      }
+
       if (d.StunTimer > 0f)
       {
-        Raylib.DrawText("DISRUPTED", (int)d.X - 10, (int)d.Y - 20, 12, RenderPalette.CyberGold);
+        Raylib.DrawText("DISRUPTED", (int)d.X - 10, (int)d.Y - 27, 12, RenderPalette.CyberGold);
       }
     }
   }
@@ -280,6 +312,18 @@ internal sealed class NeonRenderer : IDisposable
     string iaiTag = filledRam >= GameConfig.DashIaijutsuCost ? "IAI READY" : "IAI 2 RAM";
     Color iaiColor = filledRam >= GameConfig.DashIaijutsuCost ? RenderPalette.NeonHotPink : new Color(115, 130, 150, 210);
     Raylib.DrawText(iaiTag, 232, 56, 13, iaiColor);
+
+    if (world.Player.IsNeuralHeatActive)
+    {
+      Color heatViolet = new(198, 56, 255, 255);
+      int speedPct = world.Player.NeuralHeatTier * 18;
+      Raylib.DrawRectangle(18, 120, 344, 24, new Color(20, 8, 34, 225));
+      Raylib.DrawRectangleLines(18, 120, 344, 24, RenderPalette.WithAlpha(heatViolet, 0.85f));
+      Raylib.DrawRectangle(18, 120, 4, 24, heatViolet);
+      Raylib.DrawText($"NEURAL HEAT x{world.Player.NeuralHeatTier}  ATK {world.Player.CurrentSlashDamage}  SPD +{speedPct}%", 32, 125, 13, heatViolet);
+      float heatFrac = Math.Clamp(world.Player.NeuralHeatTimer / GameConfig.NeuralHeatDuration, 0f, 1f);
+      Raylib.DrawRectangle(286, 126, (int)(66f * heatFrac), 10, RenderPalette.NeonHotPink);
+    }
 
     Raylib.DrawText($"TIME {world.ElapsedSeconds:F2}s   SCORE {world.Score}   PARRY {world.Parries}", 34, 84, 14, new Color(185, 206, 228, 255));
 

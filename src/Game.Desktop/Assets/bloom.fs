@@ -6,9 +6,17 @@ in vec4 fragColor;
 uniform sampler2D texture0;
 uniform vec2 resolution;
 uniform float breachAmount;
+uniform float neuralHeat;
 uniform float timeSec;
 
 out vec4 finalColor;
+
+float hash21(vec2 p)
+{
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+}
 
 void main()
 {
@@ -56,6 +64,28 @@ void main()
         color *= 1.0 - (breachAmount * 0.11 * scan);
         vec3 overdriveTint = vec3(0.76, 1.08, 1.24);
         color = mix(color, color * overdriveTint, breachAmount * 0.40);
+    }
+
+    // Edge-weighted purple cyber-glitch static during Neural Heat overdrive
+    if (neuralHeat > 0.01)
+    {
+        float borderMask = smoothstep(0.28, 0.90, max(abs(centeredUv.x) * 1.14, abs(centeredUv.y) * 1.24));
+        float rowSlice = floor(fragTexCoord.y * 54.0);
+        float timeTick = floor(timeSec * 24.0);
+        float glitchGate = step(0.72 - neuralHeat * 0.20, hash21(vec2(rowSlice, timeTick)));
+        float tearOffset = (hash21(vec2(rowSlice + 7.0, timeTick)) - 0.5) * 0.036 * neuralHeat * borderMask * glitchGate;
+
+        vec3 tearSample = vec3(
+            texture(texture0, vec2(clamp(fragTexCoord.x + tearOffset, 0.0, 1.0), fragTexCoord.y)).r,
+            color.g,
+            texture(texture0, vec2(clamp(fragTexCoord.x - tearOffset, 0.0, 1.0), fragTexCoord.y)).b);
+        color = mix(color, tearSample, 0.75 * borderMask * glitchGate);
+
+        float grain = hash21(floor(fragTexCoord * resolution * 0.45) + timeTick);
+        float scanJitter = 0.5 + 0.5 * sin(fragTexCoord.y * resolution.y * 0.85 - timeSec * 32.0);
+        vec3 neonViolet = mix(vec3(0.62, 0.10, 1.0), vec3(0.96, 0.14, 0.82), grain);
+        float staticPulse = borderMask * neuralHeat * (0.28 + 0.42 * scanJitter * glitchGate + 0.30 * grain);
+        color += neonViolet * (staticPulse * 0.55);
     }
 
     vec2 uv = fragTexCoord * 2.0 - 1.0;

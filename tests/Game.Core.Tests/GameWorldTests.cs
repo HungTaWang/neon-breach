@@ -464,4 +464,65 @@ public sealed class GameWorldTests
     Assert.Equal(0, world.Parries);
     Assert.DoesNotContain(world.Projectiles, p => p.ReflectedByPlayer);
   }
+
+  [Fact]
+  public void EnemyHealthPoolsMakeBladersTankierThanRangedUnits()
+  {
+    var trooper = new EnemyDrone(160f, 346f, 160f, 160f, EnemyKind.Trooper);
+    var gunship = new EnemyDrone(500f, 220f, 500f, 500f, EnemyKind.Gunship);
+    var blader = new EnemyDrone(190f, 346f, 190f, 190f, EnemyKind.Blader);
+
+    Assert.Equal(GameConfig.TrooperMaxHealth, trooper.MaxHealth);
+    Assert.Equal(GameConfig.GunshipMaxHealth, gunship.MaxHealth);
+    Assert.Equal(GameConfig.BladerMaxHealth, blader.MaxHealth);
+    Assert.True(blader.MaxHealth > trooper.MaxHealth);
+    Assert.True(blader.MaxHealth > gunship.MaxHealth);
+
+    // One normal katana swing deals 1 damage once per swing (Trooper survives 1st hit, Blader needs 4 hits)
+    var world = new GameWorld(CreateFlatArena(trooper));
+    for (int i = 0; i < 6; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+    world.Step(GameConfig.FixedDeltaTime, Idle with { MoveX = 1f, AttackPressed = true });
+    for (int i = 0; i < 14; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+    Assert.True(trooper.Alive);
+    Assert.Equal(GameConfig.TrooperMaxHealth - 1, trooper.Health);
+
+    // Second swing finishes the Trooper
+    while (world.Player.SlashCooldown > 0f) world.Step(GameConfig.FixedDeltaTime, Idle);
+    world.Step(GameConfig.FixedDeltaTime, Idle with { AttackPressed = true });
+    for (int i = 0; i < 6; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+    Assert.False(trooper.Alive);
+  }
+
+  [Fact]
+  public void NeuralHeatBurnsHpAtZeroRamToBoostSpeedAndAttackPower()
+  {
+    var blader = new EnemyDrone(162f, 346f, 162f, 162f, EnemyKind.Blader);
+    var world = new GameWorld(CreateFlatArena(blader));
+    for (int i = 0; i < 6; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+
+    // Drain RAM to 0 while holding Breach Time -> sacrifices 1 HP to trigger Neural Heat
+    world.Player.Ram = 0.02f;
+    world.Step(GameConfig.FixedDeltaTime, Idle with { BreachHeld = true });
+
+    Assert.Equal(GameConfig.MaxHealth - 1, world.Player.Health);
+    Assert.True(world.Player.IsNeuralHeatActive);
+    Assert.Equal(1, world.Player.NeuralHeatTier);
+    Assert.True(world.Player.EffectiveMoveSpeed > GameConfig.MoveSpeed);
+    Assert.True(world.Player.CurrentSlashDamage > GameConfig.BaseSlashDamage);
+    Assert.Contains(GameEventType.NeuralHeatSurge, world.FrameEvents);
+
+    // Empowered slash deals 2 damage in one swing (4 HP Blader drops to 2 HP)
+    world.Step(GameConfig.FixedDeltaTime, Idle with { AttackPressed = true });
+    for (int i = 0; i < 6; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+    Assert.True(blader.Alive);
+    Assert.Equal(GameConfig.BladerMaxHealth - 2, blader.Health);
+
+    // Refuses to self-kill when already at 1 HP
+    world.Player.Health = 1;
+    world.Player.Ram = 0f;
+    world.Player.NeuralHeatDrainCooldown = 0f;
+    world.Step(GameConfig.FixedDeltaTime, Idle with { BreachHeld = true });
+    Assert.Equal(1, world.Player.Health);
+    Assert.Equal(RunStatus.Playing, world.Status);
+  }
 }

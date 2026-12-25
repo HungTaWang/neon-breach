@@ -304,12 +304,24 @@ internal sealed class VfxRenderer : IDisposable
           SpawnBurst(px, py, RenderPalette.IceWhite, 12, 320f, 2.2f);
           _rings.Add(new ShockwaveRing { X = px, Y = py, MaxRadius = 108f, Life = 0.26f, MaxLife = 0.26f, Color = RenderPalette.CryoCyan });
           break;
+        case GameEventType.EnemyHit:
+          float hx = pl.Bounds.CenterX + (pl.Facing * 44f);
+          float hy = pl.Bounds.CenterY;
+          SpawnBurst(hx, hy, RenderPalette.IceWhite, 10, 260f, 2.0f);
+          SpawnBurst(hx, hy, RenderPalette.SurgicalCrimson, 8, 220f, 1.9f);
+          break;
         case GameEventType.EnemyDown:
           float ex = pl.Bounds.CenterX + (pl.Facing * 46f);
           float ey = pl.Bounds.CenterY;
           SpawnBurst(ex, ey, RenderPalette.CyberGold, 18, 310f, 2.5f);
           SpawnBurst(ex, ey, RenderPalette.SurgicalCrimson, 10, 240f, 2.2f);
           _rings.Add(new ShockwaveRing { X = ex, Y = ey, MaxRadius = 86f, Life = 0.24f, MaxLife = 0.24f, Color = RenderPalette.CyberGold });
+          break;
+        case GameEventType.NeuralHeatSurge:
+          Color surgeViolet = new(194, 48, 255, 255);
+          SpawnBurst(pl.Bounds.CenterX, pl.Bounds.CenterY, surgeViolet, 22, 340f, 2.5f);
+          SpawnBurst(pl.Bounds.CenterX, pl.Bounds.CenterY, RenderPalette.NeonHotPink, 14, 280f, 2.2f);
+          _rings.Add(new ShockwaveRing { X = pl.Bounds.CenterX, Y = pl.Bounds.CenterY, MaxRadius = 118f, Life = 0.28f, MaxLife = 0.28f, Color = surgeViolet });
           break;
         case GameEventType.PlayerHit:
           SpawnBurst(pl.Bounds.CenterX, pl.Bounds.CenterY, RenderPalette.SurgicalCrimson, 18, 280f, 2.4f);

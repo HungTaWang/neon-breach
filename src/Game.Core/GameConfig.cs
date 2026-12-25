@@ -43,6 +43,16 @@ public static class GameConfig
   public const float HackRange = 460f;
   public const float OverloadExplosionRadius = 210f;
 
+  // Neural Heat & Damage Scaling
+  public const float NeuralHeatDuration = 6.5f;
+  public const float NeuralHeatPulseInterval = 1.65f;
+  public const int MaxNeuralHeatTier = 3;
+  public const int BaseSlashDamage = 1;
+  public const int IaijutsuBaseDamage = 2;
+  public const int TrooperMaxHealth = 2;
+  public const int GunshipMaxHealth = 2;
+  public const int BladerMaxHealth = 4;
+
   // Enemies
   public const float TrooperPatrolSpeed = 38f;
   public const float GunshipPatrolSpeed = 58f;
