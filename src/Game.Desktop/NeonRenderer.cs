@@ -45,6 +45,7 @@ internal sealed class NeonRenderer : IDisposable
   private readonly Texture2D _runnerRunTex;
   private readonly Texture2D _runnerSlashTex;
   private readonly Texture2D _trooperTex;
+  private readonly Texture2D _trooperWalkTex;
   private readonly Texture2D _gunshipTex;
   private readonly Raylib_cs.Shader _bloomShader;
   private readonly int _locResolution;
@@ -69,6 +70,7 @@ internal sealed class NeonRenderer : IDisposable
     _runnerRunTex = LoadEmbeddedTexture("runner_run.png");
     _runnerSlashTex = LoadEmbeddedTexture("runner_slash.png");
     _trooperTex = LoadEmbeddedTexture("corp_trooper.png");
+    _trooperWalkTex = LoadEmbeddedTexture("corp_trooper_walk.png");
     _gunshipTex = LoadEmbeddedTexture("corp_gunship.png");
 
     string fragSrc = LoadEmbeddedText("bloom.fs");
@@ -453,8 +455,11 @@ internal sealed class NeonRenderer : IDisposable
 
       if (d.Kind == EnemyKind.Trooper)
       {
-        var dst = ComputeSpriteBox(d.X, d.Y, d.Width, d.Height, _trooperTex, targetDrawHeight: 66f);
-        DrawFlippedSprite(_trooperTex, dst, facingRight: d.Facing < 0, tint);
+        var anim = EnemyAnimator.Evaluate(d, world.ElapsedSeconds);
+        Texture2D tex = anim.State == EnemyAnimState.Walk ? _trooperWalkTex : _trooperTex;
+        int cellW = tex.Width / anim.FrameCount;
+        var dst = ComputeCellBox(d.X, d.Y, d.Width, d.Height, cellW, tex.Height, targetDrawHeight: 66f);
+        DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, dst, facingRight: d.Facing < 0, tint);
       }
       else
       {
@@ -771,6 +776,7 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.UnloadTexture(_runnerRunTex);
     Raylib.UnloadTexture(_runnerSlashTex);
     Raylib.UnloadTexture(_trooperTex);
+    Raylib.UnloadTexture(_trooperWalkTex);
     Raylib.UnloadTexture(_gunshipTex);
   }
 }

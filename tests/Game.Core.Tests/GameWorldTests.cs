@@ -208,4 +208,35 @@ public sealed class GameWorldTests
     Assert.True(checkedInsidePositiveDeadzone);
     Assert.True(flippedPastDeadzone);
   }
+
+  [Fact]
+  public void EnemyAnimatorPlaysWalkFramesWhenTrooperPatrolsAndStopsWhenStunned()
+  {
+    var trooper = new EnemyDrone(200f, 346f, 120f, 300f, EnemyKind.Trooper)
+    {
+      PatrolDir = -1f,
+      Facing = -1,
+    };
+
+    var walk0 = EnemyAnimator.Evaluate(trooper, 0.00f);
+    var walk1 = EnemyAnimator.Evaluate(trooper, 0.16f);
+    Assert.Equal(EnemyAnimState.Walk, walk0.State);
+    Assert.Equal(EnemyAnimator.WalkFrameCount, walk0.FrameCount);
+    Assert.NotEqual(walk0.FrameIndex, walk1.FrameIndex);
+
+    // Backpedaling (moving right while facing left) reverses frame progression
+    trooper.PatrolDir = 1f;
+    var backpedal = EnemyAnimator.Evaluate(trooper, 0.00f);
+    Assert.Equal((EnemyAnimator.WalkFrameCount - 1) - walk0.FrameIndex, backpedal.FrameIndex);
+
+    // Stunned or stationary troopers and gunships hold single-frame idle pose
+    trooper.StunTimer = 0.5f;
+    Assert.Equal(EnemyAnimState.Idle, EnemyAnimator.Evaluate(trooper, 0.16f).State);
+
+    var stationaryTrooper = new EnemyDrone(200f, 346f, 200f, 200f, EnemyKind.Trooper);
+    Assert.Equal(EnemyAnimState.Idle, EnemyAnimator.Evaluate(stationaryTrooper, 0.16f).State);
+
+    var gunship = new EnemyDrone(200f, 220f, 120f, 300f, EnemyKind.Gunship);
+    Assert.Equal(EnemyAnimState.Idle, EnemyAnimator.Evaluate(gunship, 0.16f).State);
+  }
 }
