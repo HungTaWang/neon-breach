@@ -424,27 +424,10 @@ internal sealed class VfxRenderer : IDisposable
 
   public void DrawKatanaGlowAndSlash(PlayerState pl, float clock, List<SceneLightZone> lightZones)
   {
-    // Prominent glowing cyber-katana energy aura aligned to held odachi stance
-    bool uprightStance = pl.Grounded && MathF.Abs(pl.Vx) <= 28f && !pl.IsSlashing && !pl.IsDashing;
-    Vector2 hiltPos = uprightStance
-        ? new Vector2(pl.Bounds.CenterX + (pl.Facing * 11f), pl.Bounds.CenterY + 5f)
-        : new Vector2(pl.Bounds.CenterX + (pl.Facing * 10f), pl.Bounds.CenterY + 8f);
-    Vector2 tipPos = uprightStance
-        ? new Vector2(pl.Bounds.CenterX + (pl.Facing * 43f), pl.Bounds.CenterY - 31f)
-        : new Vector2(pl.Bounds.CenterX + (pl.Facing * 46f), pl.Bounds.CenterY - 8f);
-    Vector2 bladePos = (hiltPos + tipPos) * 0.5f;
-    float bladeAngle = MathF.Atan2(tipPos.Y - hiltPos.Y, tipPos.X - hiltPos.X) * 180f / MathF.PI;
-    float pulse = 0.84f + (0.16f * MathF.Sin(clock * 9f));
-    Color auraCol = pl.IsNeuralHeatActive ? new Color(194, 48, 255, 255) : RenderPalette.CryoCyan;
-
-    Raylib.BeginBlendMode(BlendMode.Additive);
-    Raylib.DrawLineEx(hiltPos, tipPos, 4.4f, RenderPalette.WithAlpha(auraCol, 0.58f * pulse));
-    Raylib.DrawLineEx(hiltPos, tipPos, 1.7f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.88f * pulse));
-    RenderPalette.DrawOpticalFlare(_flareTex, bladePos, 66f, 8.5f, bladeAngle, RenderPalette.WithAlpha(auraCol, 0.72f * pulse));
-    RenderPalette.DrawOpticalGlow(_glowTex, tipPos, 11f, RenderPalette.WithAlpha(auraCol, 0.68f * pulse));
-    Raylib.EndBlendMode();
-
-    lightZones.Add(new SceneLightZone(bladePos.X, bladePos.Y, pl.IsSlashing ? 195f : 135f, auraCol));
+    _ = clock;
+    Vector2 bladePos = new(pl.Bounds.CenterX + (pl.Facing * 20f), pl.Bounds.CenterY);
+    Color auraCol = pl.IsNeuralHeatActive ? new Color(194, 48, 255, 255) : RenderPalette.NeonHotPink;
+    lightZones.Add(new SceneLightZone(bladePos.X, bladePos.Y, pl.IsSlashing ? 185f : 115f, auraCol));
 
     if (pl.CurrentSlashArc is not { } s) return;
 
