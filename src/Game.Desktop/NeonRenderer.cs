@@ -308,14 +308,6 @@ internal sealed class NeonRenderer : IDisposable
       Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.CyberGold);
       Raylib.DrawText("[1] SHORT CIRCUIT (2 RAM)", (int)r.X - 24, (int)r.Y - 26, 13, RenderPalette.CyberGold);
     }
-
-    var targetSign = world.FindNearestHackableSign();
-    if (targetSign is not null)
-    {
-      var r = targetSign.Bounds;
-      Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.CyberGold);
-      Raylib.DrawText("[2] OVERLOAD EMP (3 RAM)", (int)r.X - 18, (int)r.Y - 22, 13, RenderPalette.CyberGold);
-    }
   }
 
   private static void DrawHud(GameWorld world, SaveData save, int w, int h)
