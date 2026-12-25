@@ -23,6 +23,7 @@
     <EmbeddedResource Include="Assets\corp_gunship.png" />
     <EmbeddedResource Include="Assets\bloom.fs" />
     <EmbeddedResource Include="Assets\afterimage.fs" />
+    <EmbeddedResource Include="Assets\slash.fs" />
   </ItemGroup>
 
   <PropertyGroup>

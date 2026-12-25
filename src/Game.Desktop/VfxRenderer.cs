@@ -62,23 +62,46 @@ internal sealed class VfxRenderer : IDisposable
 
   private readonly Texture2D _glowTex;
   private readonly Texture2D _flareTex;
+  private readonly Texture2D _whiteTex;
   private readonly Raylib_cs.Shader _afterimageShader;
+  private readonly Raylib_cs.Shader _slashShader;
   private readonly int _locTexelSize;
   private readonly int _locTimeSec;
+  private readonly int _locSlashProgress;
+  private readonly int _locSlashTime;
+  private readonly int _locSlashPrimary;
+  private readonly int _locSlashWhite;
+  private readonly int _locSlashFringe;
 
   private float _runDustTimer;
   private float _projectileSparkTimer;
+  private float _slashTangentSparkTimer;
   private float _steamEmitTimer;
   private float _parryFlareTimer;
   private Vector2 _parryFlarePos;
 
-  public VfxRenderer(string afterimageShaderSource, Texture2D glowTex, Texture2D flareTex)
+  public VfxRenderer(string afterimageShaderSource, string slashShaderSource, Texture2D glowTex, Texture2D flareTex)
   {
     _glowTex = glowTex;
     _flareTex = flareTex;
+    var whiteImg = Raylib.GenImageColor(1, 1, Color.White);
+    _whiteTex = Raylib.LoadTextureFromImage(whiteImg);
+    Raylib.UnloadImage(whiteImg);
+
     _afterimageShader = Raylib.LoadShaderFromMemory(null, afterimageShaderSource);
     _locTexelSize = Raylib.GetShaderLocation(_afterimageShader, "texelSize");
     _locTimeSec = Raylib.GetShaderLocation(_afterimageShader, "timeSec");
+
+    _slashShader = Raylib.LoadShaderFromMemory(null, slashShaderSource);
+    _locSlashProgress = Raylib.GetShaderLocation(_slashShader, "progress");
+    _locSlashTime = Raylib.GetShaderLocation(_slashShader, "timeSec");
+    _locSlashPrimary = Raylib.GetShaderLocation(_slashShader, "primaryColor");
+    _locSlashWhite = Raylib.GetShaderLocation(_slashShader, "whiteColor");
+    _locSlashFringe = Raylib.GetShaderLocation(_slashShader, "fringeColor");
+
+    Raylib.SetShaderValue(_slashShader, _locSlashPrimary, new Vector3(RenderPalette.CryoCyan.R / 255f, RenderPalette.CryoCyan.G / 255f, RenderPalette.CryoCyan.B / 255f), ShaderUniformDataType.Vec3);
+    Raylib.SetShaderValue(_slashShader, _locSlashWhite, new Vector3(RenderPalette.IceWhite.R / 255f, RenderPalette.IceWhite.G / 255f, RenderPalette.IceWhite.B / 255f), ShaderUniformDataType.Vec3);
+    Raylib.SetShaderValue(_slashShader, _locSlashFringe, new Vector3(RenderPalette.NeonHotPink.R / 255f, RenderPalette.NeonHotPink.G / 255f, RenderPalette.NeonHotPink.B / 255f), ShaderUniformDataType.Vec3);
 
     for (int i = 0; i < _rain.Length; i++)
     {
@@ -172,6 +195,47 @@ internal sealed class VfxRenderer : IDisposable
           Color = sparkColor,
         });
       }
+    }
+
+    // Emit elongated high-speed tangential sparks off the active katana blade tip
+    if (pl.CurrentSlashArc is { } activeArc)
+    {
+      _slashTangentSparkTimer -= dt;
+      if (_slashTangentSparkTimer <= 0f)
+      {
+        _slashTangentSparkTimer = 0.018f;
+        float tSlash = 1f - Math.Clamp(pl.SlashTimer / GameConfig.SlashDuration, 0f, 1f);
+        float headRad = (-104f + (tSlash * 194f)) * MathF.PI / 180f;
+        float cx = pl.Bounds.CenterX + (activeArc.Facing * 8f);
+        float cy = pl.Bounds.CenterY - 2f;
+        float radius = 56f;
+
+        Vector2 radial = new(MathF.Cos(headRad) * activeArc.Facing, MathF.Sin(headRad));
+        Vector2 tangent = new(-MathF.Sin(headRad) * activeArc.Facing, MathF.Cos(headRad));
+        Vector2 tipPos = new(cx + (radial.X * radius), cy + (radial.Y * radius));
+
+        for (int s = 0; s < 2; s++)
+        {
+          float jitter = ((float)_rng.NextDouble() - 0.5f) * 0.25f;
+          float speed = 340f + ((float)_rng.NextDouble() * 190f);
+          Vector2 velDir = Vector2.Normalize(tangent + (radial * (0.20f + jitter)));
+          _sparks.Add(new SparkParticle
+          {
+            X = tipPos.X,
+            Y = tipPos.Y,
+            Vx = velDir.X * speed,
+            Vy = velDir.Y * speed,
+            Life = 0.13f,
+            MaxLife = 0.13f,
+            Size = 1.6f,
+            Color = (s == 0) ? RenderPalette.IceWhite : RenderPalette.CryoCyan,
+          });
+        }
+      }
+    }
+    else
+    {
+      _slashTangentSparkTimer = 0f;
     }
 
     _projectileSparkTimer -= effectDt;
@@ -344,8 +408,7 @@ internal sealed class VfxRenderer : IDisposable
     float pulse = 0.80f + (0.20f * MathF.Sin(clock * 8f));
 
     Raylib.BeginBlendMode(BlendMode.Additive);
-    RenderPalette.DrawOpticalFlare(_flareTex, bladePos, 46f, 9f, bladeAngle, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.45f * pulse));
-    RenderPalette.DrawOpticalGlow(_glowTex, bladePos, 18f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.25f * pulse));
+    RenderPalette.DrawOpticalFlare(_flareTex, bladePos, 42f, 6f, bladeAngle, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.42f * pulse));
     Raylib.EndBlendMode();
 
     lightZones.Add(new SceneLightZone(bladePos.X, bladePos.Y, pl.IsSlashing ? 160f : 110f, RenderPalette.CryoCyan));
@@ -356,11 +419,20 @@ internal sealed class VfxRenderer : IDisposable
     float cx = pl.Bounds.CenterX + (s.Facing * 8f);
     float cy = pl.Bounds.CenterY - 2f;
 
-    float headDeg = -104f + (t * 192f);
-    float tailDeg = MathF.Max(-112f, headDeg - (102f * (1f - (t * 0.25f))));
+    float headDeg = -104f + (t * 194f);
+    float tailDeg = MathF.Max(-112f, headDeg - (112f * (1f - (t * 0.22f))));
+    float maxThick = 23f * (1f - (t * 0.26f));
 
-    const int segments = 14;
+    const int segments = 20;
+
+    Raylib.SetShaderValue(_slashShader, _locSlashProgress, t, ShaderUniformDataType.Float);
+    Raylib.SetShaderValue(_slashShader, _locSlashTime, clock, ShaderUniformDataType.Float);
+
     Raylib.BeginBlendMode(BlendMode.Additive);
+    Raylib.BeginShaderMode(_slashShader);
+    Rlgl.SetTexture(_whiteTex.Id);
+    Rlgl.Begin((int)DrawMode.Triangles);
+    Rlgl.Color4ub(255, 255, 255, 255);
 
     Vector2 tipPos = new(cx, cy);
     for (int i = 0; i < segments; i++)
@@ -368,37 +440,60 @@ internal sealed class VfxRenderer : IDisposable
       float u0 = i / (float)segments;
       float u1 = (i + 1) / (float)segments;
 
-      float thick0 = (MathF.Sin(u0 * MathF.PI) * 15f * (1f - (t * 0.25f))) + 1.5f;
-      float thick1 = (MathF.Sin(u1 * MathF.PI) * 15f * (1f - (t * 0.25f))) + 1.5f;
+      // Asymmetric sharp crescent profile: narrow pointed tail (u=0), widest mid-front (u~0.66), needle-sharp tip (u=1)
+      float shape0 = MathF.Sin(MathF.PI * MathF.Pow(u0, 1.65f)) * (0.25f + (0.75f * MathF.Sqrt(u0)));
+      float shape1 = MathF.Sin(MathF.PI * MathF.Pow(u1, 1.65f)) * (0.25f + (0.75f * MathF.Sqrt(u1)));
+
+      float thick0 = maxThick * shape0;
+      float thick1 = maxThick * shape1;
 
       float a0 = ((tailDeg + (u0 * (headDeg - tailDeg))) * MathF.PI) / 180f;
       float a1 = ((tailDeg + (u1 * (headDeg - tailDeg))) * MathF.PI) / 180f;
 
-      float radiusMid0 = 45f + (u0 * 9f);
-      float radiusMid1 = 45f + (u1 * 9f);
+      float innerRadius0 = 40f + (u0 * 6f);
+      float innerRadius1 = 40f + (u1 * 6f);
 
       Vector2 dir0 = new(MathF.Cos(a0) * s.Facing, MathF.Sin(a0));
       Vector2 dir1 = new(MathF.Cos(a1) * s.Facing, MathF.Sin(a1));
 
-      Vector2 outer0 = new(cx + (dir0.X * (radiusMid0 + thick0)), cy + (dir0.Y * (radiusMid0 + thick0)));
-      Vector2 inner0 = new(cx + (dir0.X * (radiusMid0 - thick0 * 0.55f)), cy + (dir0.Y * (radiusMid0 - thick0 * 0.55f)));
-      Vector2 outer1 = new(cx + (dir1.X * (radiusMid1 + thick1)), cy + (dir1.Y * (radiusMid1 + thick1)));
-      Vector2 inner1 = new(cx + (dir1.X * (radiusMid1 - thick1 * 0.55f)), cy + (dir1.Y * (radiusMid1 - thick1 * 0.55f)));
+      Vector2 inner0 = new(cx + (dir0.X * innerRadius0), cy + (dir0.Y * innerRadius0));
+      Vector2 outer0 = new(cx + (dir0.X * (innerRadius0 + thick0)), cy + (dir0.Y * (innerRadius0 + thick0)));
+      Vector2 inner1 = new(cx + (dir1.X * innerRadius1), cy + (dir1.Y * innerRadius1));
+      Vector2 outer1 = new(cx + (dir1.X * (innerRadius1 + thick1)), cy + (dir1.Y * (innerRadius1 + thick1)));
 
-      float segFade = u1 * (1f - (t * 0.35f));
-
-      RenderPalette.DrawSoftQuad(inner0, outer0, outer1, inner1, RenderPalette.WithAlpha(RenderPalette.SapphireBlue, 0.32f * segFade));
-
-      Vector2 cyanIn0 = Vector2.Lerp(inner0, outer0, 0.48f);
-      Vector2 cyanIn1 = Vector2.Lerp(inner1, outer1, 0.48f);
-      RenderPalette.DrawSoftQuad(cyanIn0, outer0, outer1, cyanIn1, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.80f * segFade));
-
-      Raylib.DrawLineEx(outer0, outer1, 2.8f * (0.4f + (u1 * 0.6f)), RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.96f * segFade));
+      EmitSlashQuad(inner0, outer0, outer1, inner1, u0, u1);
       tipPos = outer1;
     }
 
-    RenderPalette.DrawOpticalGlow(_glowTex, tipPos, 24f * (1f - (t * 0.45f)), RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.82f));
+    Rlgl.End();
+    Rlgl.SetTexture(0);
+    Raylib.EndShaderMode();
+
+    // Small sharp directional tangential flare right at the blade tip (no chunky circular ball)
+    float headRad = headDeg * MathF.PI / 180f;
+    float tipAngleDeg = MathF.Atan2(MathF.Cos(headRad), -MathF.Sin(headRad) * s.Facing) * 180f / MathF.PI;
+    RenderPalette.DrawOpticalFlare(_flareTex, tipPos, 32f * (1f - (t * 0.35f)), 4.5f, tipAngleDeg, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.85f));
+    RenderPalette.DrawOpticalGlow(_glowTex, tipPos, 7.5f * (1f - (t * 0.45f)), RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.55f));
     Raylib.EndBlendMode();
+  }
+
+  private static void EmitSlashQuad(Vector2 inner0, Vector2 outer0, Vector2 outer1, Vector2 inner1, float u0, float u1)
+  {
+    // Triangle 1: inner0 -> outer0 -> outer1
+    Rlgl.TexCoord2f(u0, 0f);
+    Rlgl.Vertex2f(inner0.X, inner0.Y);
+    Rlgl.TexCoord2f(u0, 1f);
+    Rlgl.Vertex2f(outer0.X, outer0.Y);
+    Rlgl.TexCoord2f(u1, 1f);
+    Rlgl.Vertex2f(outer1.X, outer1.Y);
+
+    // Triangle 2: inner0 -> outer1 -> inner1
+    Rlgl.TexCoord2f(u0, 0f);
+    Rlgl.Vertex2f(inner0.X, inner0.Y);
+    Rlgl.TexCoord2f(u1, 1f);
+    Rlgl.Vertex2f(outer1.X, outer1.Y);
+    Rlgl.TexCoord2f(u1, 0f);
+    Rlgl.Vertex2f(inner1.X, inner1.Y);
   }
 
   public void DrawEnemyCombatTelemetry(GameWorld world, float clock)
@@ -627,5 +722,10 @@ internal sealed class VfxRenderer : IDisposable
     }
   }
 
-  public void Dispose() => Raylib.UnloadShader(_afterimageShader);
+  public void Dispose()
+  {
+    Raylib.UnloadShader(_afterimageShader);
+    Raylib.UnloadShader(_slashShader);
+    Raylib.UnloadTexture(_whiteTex);
+  }
 }

@@ -60,7 +60,7 @@ internal sealed class NeonRenderer : IDisposable
     _locBreachAmount = Raylib.GetShaderLocation(_bloomShader, "breachAmount");
     _locTimeSec = Raylib.GetShaderLocation(_bloomShader, "timeSec");
 
-    _vfx = new VfxRenderer(LoadEmbeddedText("afterimage.fs"), _glowTex, _flareTex);
+    _vfx = new VfxRenderer(LoadEmbeddedText("afterimage.fs"), LoadEmbeddedText("slash.fs"), _glowTex, _flareTex);
 
     EnsureRenderTarget(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
   }
