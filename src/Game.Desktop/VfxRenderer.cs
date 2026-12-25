@@ -93,13 +93,6 @@ internal sealed class VfxRenderer : IDisposable
   private Vector2 _iaiEndPos;
   private int _iaiFacing = 1;
 
-  private const int ScarfNodeCount = 12;
-  private const float ScarfSegmentLength = 5.2f;
-  private readonly Vector2[] _scarfNodes = new Vector2[ScarfNodeCount];
-  private readonly Vector2[] _scarfPrevNodes = new Vector2[ScarfNodeCount];
-  private bool _scarfInitialized;
-  private float _scarfClock;
-
   public VfxRenderer(string afterimageShaderSource, string slashShaderSource, Texture2D glowTex, Texture2D flareTex)
   {
     _glowTex = glowTex;
@@ -143,7 +136,6 @@ internal sealed class VfxRenderer : IDisposable
       int screenH)
   {
     float effectDt = dt * (world.Player.BreachActive ? 0.35f : 1f);
-    UpdateScarfPhysics(effectDt, world.Player);
 
     // Ground pressure wave & vapor displacement sweeping across rooftop when slashing near surface
     foreach (var gw in _groundWaves)
@@ -370,110 +362,6 @@ internal sealed class VfxRenderer : IDisposable
     }
   }
 
-  private void UpdateScarfPhysics(float dt, PlayerState pl)
-  {
-    _scarfClock += dt;
-    Vector2 anchor = pl.IsSlashing || pl.IsDashing
-        ? new Vector2(pl.Bounds.CenterX - (pl.Facing * 2f), pl.Y + 13f)
-        : new Vector2(pl.Bounds.CenterX - (pl.Facing * 4f), pl.Y + 10f);
-
-    if (!_scarfInitialized || Vector2.DistanceSquared(_scarfNodes[0], anchor) > 150f * 150f)
-    {
-      for (int i = 0; i < ScarfNodeCount; i++)
-      {
-        Vector2 p = anchor + new Vector2(-pl.Facing * i * ScarfSegmentLength, i * 0.45f);
-        _scarfNodes[i] = p;
-        _scarfPrevNodes[i] = p;
-      }
-
-      _scarfInitialized = true;
-      return;
-    }
-
-    _scarfNodes[0] = anchor;
-    _scarfPrevNodes[0] = anchor;
-
-    float safeDt = Math.Clamp(dt, 0.001f, 0.033f);
-    float windForce = -pl.Facing * (pl.IsDashing ? 430f : 165f);
-
-    for (int i = 1; i < ScarfNodeCount; i++)
-    {
-      Vector2 vel = (_scarfNodes[i] - _scarfPrevNodes[i]) * 0.84f;
-      _scarfPrevNodes[i] = _scarfNodes[i];
-
-      float flutter = MathF.Sin((_scarfClock * 11.5f) - (i * 0.65f)) * (36f + (i * 4.5f));
-      float gravityY = 38f - (MathF.Abs(pl.Vx) * 0.04f);
-      _scarfNodes[i] += vel + new Vector2(windForce * safeDt, (gravityY + flutter) * safeDt);
-    }
-
-    for (int iter = 0; iter < 4; iter++)
-    {
-      _scarfNodes[0] = anchor;
-      for (int i = 1; i < ScarfNodeCount; i++)
-      {
-        Vector2 delta = _scarfNodes[i] - _scarfNodes[i - 1];
-        float len = delta.Length();
-        if (len > 0.0001f)
-        {
-          _scarfNodes[i] = _scarfNodes[i - 1] + ((delta / len) * ScarfSegmentLength);
-        }
-      }
-    }
-  }
-
-  public void DrawPlayerScarf(PlayerState pl, float clock)
-  {
-    if (!_scarfInitialized) return;
-
-    // 1. Dark obsidian cyber-cloth silhouette backing for crisp contrast over bright lights
-    Color clothDark = new(10, 18, 28, 222);
-    for (int i = 1; i < ScarfNodeCount; i++)
-    {
-      float t = i / (float)(ScarfNodeCount - 1);
-      float w = 8.4f - (t * 6.0f);
-      Raylib.DrawLineEx(_scarfNodes[i - 1], _scarfNodes[i], w, clothDark);
-    }
-
-    // 2. Luminous additive neon energy ribbon (CryoCyan -> ElectricViolet -> HotPink, intensified in Neural Heat)
-    Color headCol = pl.IsNeuralHeatActive ? new Color(188, 42, 255, 255) : RenderPalette.CryoCyan;
-    Color midCol = new(168, 44, 255, 255);
-    Color tailCol = RenderPalette.NeonHotPink;
-    float pulse = 0.88f + (0.12f * MathF.Sin(clock * 12f));
-
-    Raylib.BeginBlendMode(BlendMode.Additive);
-    for (int i = 1; i < ScarfNodeCount; i++)
-    {
-      float t = i / (float)(ScarfNodeCount - 1);
-      Color c = t < 0.5f
-          ? RenderPalette.BlendRgb(headCol, midCol, t * 2f)
-          : RenderPalette.BlendRgb(midCol, tailCol, (t - 0.5f) * 2f);
-
-      float outerW = (10.5f - (t * 7.2f)) * pulse;
-      float midW = 5.6f - (t * 3.8f);
-      float coreW = 2.0f - (t * 1.2f);
-
-      Raylib.DrawLineEx(_scarfNodes[i - 1], _scarfNodes[i], outerW, RenderPalette.WithAlpha(c, 0.34f));
-      Raylib.DrawLineEx(_scarfNodes[i - 1], _scarfNodes[i], midW, RenderPalette.WithAlpha(c, 0.84f));
-      Raylib.DrawLineEx(_scarfNodes[i - 1], _scarfNodes[i], coreW, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.78f * (1f - (t * 0.45f))));
-
-      // Forked cyber-ribbon secondary tail streamer on the final 4 segments
-      if (i >= ScarfNodeCount - 4)
-      {
-        Vector2 splitOffsetA = new(0f, (i - (ScarfNodeCount - 5)) * 1.5f);
-        Vector2 splitOffsetB = new(0f, (i - (ScarfNodeCount - 4)) * 1.5f);
-        Raylib.DrawLineEx(
-            _scarfNodes[i - 1] + splitOffsetA,
-            _scarfNodes[i] + splitOffsetB,
-            MathF.Max(1.3f, midW * 0.65f),
-            RenderPalette.WithAlpha(tailCol, 0.72f));
-      }
-    }
-
-    RenderPalette.DrawOpticalGlow(_glowTex, _scarfNodes[0], 11f, RenderPalette.WithAlpha(headCol, 0.46f));
-    RenderPalette.DrawOpticalGlow(_glowTex, _scarfNodes[^1], 9f, RenderPalette.WithAlpha(tailCol, 0.52f));
-    Raylib.EndBlendMode();
-  }
-
   public void DrawSandevistanAfterimages(
       GameWorld world,
       float clock,
@@ -536,16 +424,27 @@ internal sealed class VfxRenderer : IDisposable
 
   public void DrawKatanaGlowAndSlash(PlayerState pl, float clock, List<SceneLightZone> lightZones)
   {
-    // Subtle persistent glowing katana energy aura matching extended odachi blade
-    Vector2 bladePos = new(pl.Bounds.CenterX + (pl.Facing * 24f), pl.Bounds.CenterY + 1f);
-    float bladeAngle = pl.Facing > 0 ? -15f : 195f;
-    float pulse = 0.80f + (0.20f * MathF.Sin(clock * 8f));
+    // Prominent glowing cyber-katana energy aura aligned to held odachi stance
+    bool uprightStance = pl.Grounded && MathF.Abs(pl.Vx) <= 28f && !pl.IsSlashing && !pl.IsDashing;
+    Vector2 hiltPos = uprightStance
+        ? new Vector2(pl.Bounds.CenterX + (pl.Facing * 11f), pl.Bounds.CenterY + 5f)
+        : new Vector2(pl.Bounds.CenterX + (pl.Facing * 10f), pl.Bounds.CenterY + 8f);
+    Vector2 tipPos = uprightStance
+        ? new Vector2(pl.Bounds.CenterX + (pl.Facing * 43f), pl.Bounds.CenterY - 31f)
+        : new Vector2(pl.Bounds.CenterX + (pl.Facing * 46f), pl.Bounds.CenterY - 8f);
+    Vector2 bladePos = (hiltPos + tipPos) * 0.5f;
+    float bladeAngle = MathF.Atan2(tipPos.Y - hiltPos.Y, tipPos.X - hiltPos.X) * 180f / MathF.PI;
+    float pulse = 0.84f + (0.16f * MathF.Sin(clock * 9f));
+    Color auraCol = pl.IsNeuralHeatActive ? new Color(194, 48, 255, 255) : RenderPalette.CryoCyan;
 
     Raylib.BeginBlendMode(BlendMode.Additive);
-    RenderPalette.DrawOpticalFlare(_flareTex, bladePos, 56f, 6.5f, bladeAngle, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.44f * pulse));
+    Raylib.DrawLineEx(hiltPos, tipPos, 4.4f, RenderPalette.WithAlpha(auraCol, 0.58f * pulse));
+    Raylib.DrawLineEx(hiltPos, tipPos, 1.7f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.88f * pulse));
+    RenderPalette.DrawOpticalFlare(_flareTex, bladePos, 66f, 8.5f, bladeAngle, RenderPalette.WithAlpha(auraCol, 0.72f * pulse));
+    RenderPalette.DrawOpticalGlow(_glowTex, tipPos, 11f, RenderPalette.WithAlpha(auraCol, 0.68f * pulse));
     Raylib.EndBlendMode();
 
-    lightZones.Add(new SceneLightZone(bladePos.X, bladePos.Y, pl.IsSlashing ? 185f : 115f, RenderPalette.CryoCyan));
+    lightZones.Add(new SceneLightZone(bladePos.X, bladePos.Y, pl.IsSlashing ? 195f : 135f, auraCol));
 
     if (pl.CurrentSlashArc is not { } s) return;
 

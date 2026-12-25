@@ -285,7 +285,6 @@ internal sealed class NeonRenderer : IDisposable
       RenderPalette.DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, new Rectangle(dst.X + 3f, dst.Y, dst.Width, dst.Height), facingRight: pl.Facing > 0, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f));
     }
 
-    _vfx.DrawPlayerScarf(pl, _clock);
     RenderPalette.DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, dst, facingRight: pl.Facing > 0, Color.White);
     _vfx.DrawKatanaGlowAndSlash(pl, _clock, _lightZones);
   }
