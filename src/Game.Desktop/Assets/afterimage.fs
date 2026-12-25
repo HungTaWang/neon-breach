@@ -27,8 +27,8 @@ void main()
     float rim = clamp(tex.a - minNeighborAlpha, 0.0, 1.0);
     float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
 
-    // Crisp horizontal cyber-scanlines across the Sandevistan holographic silhouette
-    float scan = 0.74 + 0.26 * sin((gl_FragCoord.y * 0.90) + (timeSec * 15.0));
+    // Crisp horizontal cyber-scanlines scrolling smoothly across the Sandevistan holographic silhouette
+    float scan = 0.74 + 0.26 * sin((gl_FragCoord.y * 0.90) + (timeSec * 4.5));
 
     float intensity = (0.48 + (luma * 0.65) + (rim * 1.40)) * scan;
     vec3 rimWhiteCore = vec3(1.0) * (rim * 0.42);
