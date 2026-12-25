@@ -18,6 +18,7 @@ internal static class Program
     var world = new GameWorld();
     var saveStore = new SaveStore();
     var save = saveStore.Load();
+    bool showTitleCover = true;
     bool recordedOutcome = false;
     float accumulator = 0f;
 
@@ -34,6 +35,28 @@ internal static class Program
       if (MathF.Abs(frameDt - GameConfig.FixedDeltaTime) <= 0.002f)
       {
         frameDt = GameConfig.FixedDeltaTime;
+      }
+
+      int sw = Raylib.GetScreenWidth();
+      int sh = Raylib.GetScreenHeight();
+
+      if (showTitleCover)
+      {
+        var startBounds = NeonRenderer.GetStartButtonBounds(sw, sh);
+        bool clickedStart = Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), startBounds)
+            && Raylib.IsMouseButtonPressed(MouseButton.Left);
+        bool pressedStart = Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space);
+
+        renderer.UpdateEffects(frameDt, world);
+        audio.Update(frameDt, world);
+        renderer.Render(world, save, sw, sh, showTitleCover: true);
+
+        if (clickedStart || pressedStart)
+        {
+          showTitleCover = false;
+          accumulator = 0f;
+        }
+        continue;
       }
 
       var input = ReadInput();
@@ -73,7 +96,7 @@ internal static class Program
       }
 
       audio.Update(frameDt, world);
-      renderer.Render(world, save, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+      renderer.Render(world, save, sw, sh);
     }
 
     Raylib.CloseWindow();

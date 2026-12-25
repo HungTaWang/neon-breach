@@ -80,7 +80,10 @@ internal sealed class NeonRenderer : IDisposable
     _vfx.Update(dt, world, _steamVents, camX, camY, sw, sh);
   }
 
-  public void Render(GameWorld world, SaveData save, int screenW, int screenH)
+  public static Rectangle GetStartButtonBounds(int screenW, int screenH) =>
+      new((screenW * 0.5f) - 125f, (screenH * 0.5f) - 52f, 250f, 52f);
+
+  public void Render(GameWorld world, SaveData save, int screenW, int screenH, bool showTitleCover = false)
   {
     EnsureRenderTarget(screenW, screenH);
 
@@ -164,7 +167,14 @@ internal sealed class NeonRenderer : IDisposable
       Raylib.DrawText("SANDEVISTAN // 0.20x", (screenW / 2) - 96, 21, 16, RenderPalette.CryoCyan);
     }
 
-    DrawHud(world, save, screenW, screenH);
+    if (showTitleCover)
+    {
+      DrawTitleCover(save, screenW, screenH, _clock);
+    }
+    else
+    {
+      DrawHud(world, save, screenW, screenH);
+    }
     Raylib.EndDrawing();
   }
 
@@ -332,21 +342,6 @@ internal sealed class NeonRenderer : IDisposable
       Raylib.DrawText($"BEST {best:F2}s ({save.BestRank})", w - 210, 24, 15, RenderPalette.CyberGold);
     }
 
-    // Bottom-left sleek chamfered sci-fi keybind bar matching concept mockup
-    const int barX = 12;
-    const int barW = 795;
-    int barY = h - 38;
-    const int barH = 26;
-    Raylib.DrawRectangle(barX, barY, barW, barH, new Color(10, 18, 28, 220));
-    Raylib.DrawRectangleLines(barX, barY, barW, barH, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f));
-    Raylib.DrawRectangle(barX, barY, 4, barH, RenderPalette.CryoCyan);
-    Raylib.DrawText(
-        "A/D Move  |  Space Jump  |  Shift Iai-Dash (2)  |  J/LMB Slash & Parry  |  E/RMB Breach  |  1/2 Hack  |  R Restart",
-        barX + 14,
-        barY + 6,
-        13,
-        new Color(205, 224, 238, 235));
-
     if (world.Status != RunStatus.Playing)
     {
       Raylib.DrawRectangle(0, 0, w, h, new Color(5, 10, 18, 195));
@@ -362,6 +357,65 @@ internal sealed class NeonRenderer : IDisposable
           RenderPalette.IceWhite);
       Raylib.DrawText("Press [R] to run again", (w / 2) - 115, (h / 2) + 42, 20, RenderPalette.CyberGold);
     }
+  }
+
+  private static void DrawTitleCover(SaveData save, int w, int h, float clock)
+  {
+    Raylib.DrawRectangle(0, 0, w, h, new Color(4, 8, 16, 178));
+
+    int centerX = w / 2;
+    int titleY = (h / 2) - 178;
+    Raylib.DrawText("NEON BREACH", centerX - 186, titleY, 52, RenderPalette.CryoCyan);
+    Raylib.DrawText("NEON BREACH", centerX - 188, titleY - 1, 52, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.45f));
+    Raylib.DrawText("CYBER-KATANA VERTICAL INFILTRATION", centerX - 166, titleY + 60, 15, new Color(195, 218, 236, 230));
+
+    if (save.BestTimeSeconds is { } best)
+    {
+      string bestText = $"BEST CLEAR  {best:F2}s  (RANK {save.BestRank})";
+      Raylib.DrawText(bestText, centerX - 122, titleY + 88, 14, RenderPalette.CyberGold);
+    }
+
+    // Interactive START button
+    var startRect = GetStartButtonBounds(w, h);
+    bool hovered = Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), startRect);
+    float pulse = 0.72f + (0.28f * MathF.Sin(clock * 4.5f));
+    Color borderCol = hovered ? RenderPalette.NeonHotPink : RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.90f * pulse);
+    Color fillCol = hovered ? new Color(34, 12, 38, 235) : new Color(8, 20, 34, 225);
+
+    Raylib.DrawRectangleRec(startRect, fillCol);
+    Raylib.DrawRectangleLinesEx(startRect, hovered ? 2.5f : 1.8f, borderCol);
+    Raylib.DrawRectangle((int)startRect.X, (int)startRect.Y, 5, (int)startRect.Height, hovered ? RenderPalette.NeonHotPink : RenderPalette.CryoCyan);
+    Raylib.DrawText("START", (int)startRect.X + 78, (int)startRect.Y + 13, 28, hovered ? RenderPalette.IceWhite : RenderPalette.CryoCyan);
+    Raylib.DrawText("CLICK START OR PRESS ENTER / SPACE", centerX - 144, (int)(startRect.Y + startRect.Height + 12f), 13, new Color(165, 190, 212, 210));
+
+    // Controls & mechanics guide relocated from HUD onto the Title Cover
+    const int boxW = 790;
+    const int boxH = 148;
+    int boxX = centerX - (boxW / 2);
+    int boxY = (int)(startRect.Y + startRect.Height + 46f);
+    Raylib.DrawRectangle(boxX, boxY, boxW, boxH, new Color(8, 14, 24, 225));
+    Raylib.DrawRectangleLines(boxX, boxY, boxW, boxH, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.52f));
+    Raylib.DrawRectangle(boxX, boxY, 4, boxH, RenderPalette.CryoCyan);
+
+    Raylib.DrawText("CONTROLS // OPERATIONS", boxX + 22, boxY + 14, 15, RenderPalette.CryoCyan);
+    Raylib.DrawText("A / D  (Arrows)", boxX + 22, boxY + 44, 14, RenderPalette.CyberGold);
+    Raylib.DrawText("Move & Wall-Slide", boxX + 166, boxY + 44, 14, RenderPalette.IceWhite);
+    Raylib.DrawText("Space / W / Up", boxX + 22, boxY + 68, 14, RenderPalette.CyberGold);
+    Raylib.DrawText("Jump / Double Jump / Wall Jump", boxX + 166, boxY + 68, 14, RenderPalette.IceWhite);
+    Raylib.DrawText("J / Left Click", boxX + 22, boxY + 92, 14, RenderPalette.CyberGold);
+    Raylib.DrawText("Katana Slash & Parry", boxX + 166, boxY + 92, 14, RenderPalette.IceWhite);
+    Raylib.DrawText("Shift / K", boxX + 22, boxY + 116, 14, RenderPalette.CyberGold);
+    Raylib.DrawText("Dash  (2 RAM: Iaijutsu Cut)", boxX + 166, boxY + 116, 14, RenderPalette.IceWhite);
+
+    int col2X = boxX + 412;
+    Raylib.DrawText("Hold E / RMB", col2X, boxY + 44, 14, RenderPalette.NeonHotPink);
+    Raylib.DrawText("Breach Slow-Mo  (0 RAM: Neural Heat)", col2X + 118, boxY + 44, 14, RenderPalette.IceWhite);
+    Raylib.DrawText("1 / 2", col2X, boxY + 68, 14, RenderPalette.NeonHotPink);
+    Raylib.DrawText("Quickhack: Stun (2) / EMP (3)", col2X + 118, boxY + 68, 14, RenderPalette.IceWhite);
+    Raylib.DrawText("F11 / Alt+Enter", col2X, boxY + 92, 14, RenderPalette.NeonHotPink);
+    Raylib.DrawText("Toggle Fullscreen", col2X + 118, boxY + 92, 14, RenderPalette.IceWhite);
+    Raylib.DrawText("R", col2X, boxY + 116, 14, RenderPalette.NeonHotPink);
+    Raylib.DrawText("Restart Sector Run", col2X + 118, boxY + 116, 14, RenderPalette.IceWhite);
   }
 
   private static (float CamX, float CamY) ComputeCameraTarget(GameWorld world, int screenW, int screenH)
