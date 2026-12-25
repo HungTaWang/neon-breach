@@ -410,10 +410,10 @@ public sealed class GameWorldTests
     var enemy = new EnemyDrone(170f, 346f, 170f, 170f, EnemyKind.Trooper);
     var world = new GameWorld(CreateFlatArena(enemy));
 
-    Assert.Equal(5, GameConfig.MaxHealth);
-    Assert.Equal(5f, GameConfig.MaxRam);
-    Assert.Equal(5, world.Player.Health);
-    Assert.Equal(5f, world.Player.Ram);
+    Assert.Equal(8, GameConfig.MaxHealth);
+    Assert.Equal(8f, GameConfig.MaxRam);
+    Assert.Equal(8, world.Player.Health);
+    Assert.Equal(8f, world.Player.Ram);
 
     for (int i = 0; i < 6; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
 
@@ -421,7 +421,7 @@ public sealed class GameWorldTests
     world.Step(GameConfig.FixedDeltaTime, Idle with { DashPressed = true });
     Assert.True(world.Player.IsDashing);
     Assert.True(world.Player.IsIaijutsuDashing);
-    Assert.InRange(world.Player.Ram, 2.9f, 3.1f);
+    Assert.InRange(world.Player.Ram, 5.9f, 6.1f);
     Assert.Contains(GameEventType.IaijutsuDash, world.FrameEvents);
     Assert.Equal(PlayerAnimState.Slash, PlayerAnimator.Evaluate(world.Player, 0f).State);
 

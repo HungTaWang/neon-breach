@@ -33,9 +33,9 @@ public static class GameConfig
   public const float HitStopDuration = 0.055f;
 
   // Vitals, Breach Time & Quickhacks
-  public const int MaxHealth = 5;
+  public const int MaxHealth = 8;
   public const float BreachTimeScale = 0.20f;
-  public const float MaxRam = 5f;
+  public const float MaxRam = 8f;
   public const float RamRegenPerSecond = 0.55f;
   public const float BreachDrainPerSecond = 1.6f;
   public const int ShortCircuitCost = 2;

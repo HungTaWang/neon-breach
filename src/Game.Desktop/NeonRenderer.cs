@@ -313,10 +313,6 @@ internal sealed class NeonRenderer : IDisposable
       Raylib.DrawRectangle(82 + (i * 28), 56, 22, 13, c);
     }
 
-    string iaiTag = filledRam >= GameConfig.DashIaijutsuCost ? "IAI READY" : "IAI 2 RAM";
-    Color iaiColor = filledRam >= GameConfig.DashIaijutsuCost ? RenderPalette.NeonHotPink : new Color(115, 130, 150, 210);
-    Raylib.DrawText(iaiTag, 232, 56, 13, iaiColor);
-
     if (world.Player.IsNeuralHeatActive)
     {
       Color heatViolet = new(198, 56, 255, 255);
