@@ -268,6 +268,8 @@ internal static class CityArchitectureRenderer
     }
 
     float visualHeight = MathF.Max(p.Height, 980f - p.Y);
+    float facadeX = p.Kind == PlatformKind.ExtractionPad ? p.X + 76f : p.X;
+    float facadeW = p.Kind == PlatformKind.ExtractionPad ? MathF.Max(160f, p.Width - 76f) : p.Width;
     Color wallTint = variant switch
     {
       1 => new Color(208, 228, 248, 255), // Corporate cool glass atrium
@@ -276,14 +278,21 @@ internal static class CityArchitectureRenderer
       _ => new Color(242, 246, 255, 255), // Classic slate brutalist concrete
     };
 
-    DrawVariedCurtainWall(facadeTex, p.X, p.Y + 42f, p.Width, visualHeight - 42f, p.X, p.Y, wallTint);
+    DrawVariedCurtainWall(facadeTex, facadeX, p.Y + 42f, facadeW, visualHeight - 42f, p.X, p.Y, wallTint);
+    if (p.Kind == PlatformKind.ExtractionPad)
+    {
+      // Cantilevered steel helipad overhang truss supporting the left deck jutting out from spire core
+      Raylib.DrawRectangle((int)p.X, (int)p.Y, (int)p.Width, 34, new Color(20, 26, 34, 252));
+      Raylib.DrawLineEx(new Vector2(p.X + 6f, p.Y + 34f), new Vector2(facadeX + 8f, p.Y + 104f), 4.5f, new Color(34, 42, 54, 250));
+      Raylib.DrawLineEx(new Vector2(p.X + 40f, p.Y + 34f), new Vector2(facadeX + 8f, p.Y + 68f), 2.5f, new Color(46, 56, 70, 235));
+    }
     DrawHorizontalTiledTexture(rooftopTrimTex, p.X, p.Y, p.Width, variant == 2 ? 74f : 68f);
 
     // Variant architectural facade ribs, vertical mullions, horizontal concrete bands, or structural X-bracing
     switch (variant)
     {
       case 1:
-        for (float mx = p.X + 72f; mx < p.X + p.Width - 36f; mx += 108f)
+        for (float mx = facadeX + 72f; mx < facadeX + facadeW - 36f; mx += 108f)
         {
           Raylib.DrawRectangle((int)mx, (int)(p.Y + 42f), 5, (int)(visualHeight - 42f), new Color(16, 22, 30, 235));
           Raylib.DrawLine((int)mx + 2, (int)(p.Y + 60f), (int)mx + 2, (int)(p.Y + visualHeight - 60f), RenderPalette.WithAlpha(RenderPalette.SapphireBlue, 0.24f));
@@ -292,18 +301,18 @@ internal static class CityArchitectureRenderer
       case 2:
         for (float sy = p.Y + 132f; sy < p.Y + visualHeight - 60f; sy += 128f)
         {
-          Raylib.DrawRectangle((int)p.X + 6, (int)sy, (int)p.Width - 14, 12, new Color(26, 28, 32, 245));
-          Raylib.DrawLine((int)p.X + 6, (int)sy, (int)(p.X + p.Width - 8f), (int)sy, new Color(96, 82, 72, 130));
+          Raylib.DrawRectangle((int)facadeX + 6, (int)sy, (int)facadeW - 14, 12, new Color(26, 28, 32, 245));
+          Raylib.DrawLine((int)facadeX + 6, (int)sy, (int)(facadeX + facadeW - 8f), (int)sy, new Color(96, 82, 72, 130));
         }
         break;
       case 3:
-        float bayW = MathF.Min(110f, p.Width - 28f);
+        float bayW = MathF.Min(110f, facadeW - 28f);
         if (bayW >= 60f)
         {
           for (float sy = p.Y + 94f; sy < p.Y + 340f; sy += 116f)
           {
-            Raylib.DrawLineEx(new Vector2(p.X + 12f, sy), new Vector2(p.X + 12f + bayW, sy + 72f), 2.4f, new Color(20, 24, 30, 225));
-            Raylib.DrawLineEx(new Vector2(p.X + 12f + bayW, sy), new Vector2(p.X + 12f, sy + 72f), 2.4f, new Color(20, 24, 30, 225));
+            Raylib.DrawLineEx(new Vector2(facadeX + 12f, sy), new Vector2(facadeX + 12f + bayW, sy + 72f), 2.4f, new Color(20, 24, 30, 225));
+            Raylib.DrawLineEx(new Vector2(facadeX + 12f + bayW, sy), new Vector2(facadeX + 12f, sy + 72f), 2.4f, new Color(20, 24, 30, 225));
           }
         }
         break;
@@ -311,9 +320,9 @@ internal static class CityArchitectureRenderer
 
     // Brutalist precast concrete corner pilasters (varied width/bevel per variant)
     int leftPierW = variant == 2 ? 10 : 7;
-    Raylib.DrawRectangle((int)p.X, (int)p.Y, leftPierW, (int)visualHeight, new Color(32, 37, 44, 248));
-    Raylib.DrawLine((int)p.X, (int)p.Y, (int)p.X, (int)(p.Y + visualHeight), new Color(82, 98, 112, 110));
-    Raylib.DrawRectangle((int)(p.X + p.Width - 8f), (int)p.Y, 8, (int)visualHeight, new Color(14, 17, 22, 248));
+    Raylib.DrawRectangle((int)facadeX, (int)p.Y, leftPierW, (int)visualHeight, new Color(32, 37, 44, 248));
+    Raylib.DrawLine((int)facadeX, (int)p.Y, (int)facadeX, (int)(p.Y + visualHeight), new Color(82, 98, 112, 110));
+    Raylib.DrawRectangle((int)(facadeX + facadeW - 8f), (int)p.Y, 8, (int)visualHeight, new Color(14, 17, 22, 248));
 
     // Restrained damp cyan specular glints along rooftop lip + subtle warm architectural accent on Variant 3
     Raylib.BeginBlendMode(BlendMode.Additive);

@@ -359,9 +359,15 @@ public sealed class GameWorldTests
     float maxRight = sector.Platforms.Max(p => p.X + p.Width);
     var extractionPad = sector.Platforms.Single(p => p.Kind == PlatformKind.ExtractionPad);
 
-    Assert.True(maxRight >= 3100f);
+    Assert.True(maxRight >= 3300f);
     Assert.True(extractionPad.Y <= -200f);
-    Assert.True(extractionPad.X >= 2500f);
+    Assert.True(extractionPad.X >= 3000f);
+    Assert.True(extractionPad.Height <= 48f);
+
+    // Ensure right-side East switchback cannot wall-jump directly onto ExtractionPad
+    var eastShaft = sector.Platforms.Single(p => p.Kind == PlatformKind.Rooftop && p.X >= 2600f && p.Width < 90f);
+    Assert.True(extractionPad.X - (eastShaft.X + eastShaft.Width) >= 220f);
+    Assert.True(eastShaft.Y - extractionPad.Y >= 300f);
 
     // Z-shaped 3-tier switchback: bottom tier (Y>=350), mid reverse tier (0..220), and high tier (Y<=-100)
     Assert.Contains(sector.Platforms, p => p.Y >= 350f);
