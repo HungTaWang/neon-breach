@@ -92,6 +92,7 @@ internal static class Program
         BreachHeld: Raylib.IsKeyDown(KeyboardKey.E) || Raylib.IsMouseButtonDown(MouseButton.Right),
         ShortCircuitPressed: Raylib.IsKeyPressed(KeyboardKey.One),
         OverloadPressed: Raylib.IsKeyPressed(KeyboardKey.Two),
-        RestartPressed: Raylib.IsKeyPressed(KeyboardKey.R));
+        RestartPressed: Raylib.IsKeyPressed(KeyboardKey.R),
+        OverclockHeld: Raylib.IsMouseButtonDown(MouseButton.Left));
   }
 }

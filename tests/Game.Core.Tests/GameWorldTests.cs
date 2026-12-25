@@ -500,22 +500,29 @@ public sealed class GameWorldTests
     var world = new GameWorld(CreateFlatArena(blader));
     for (int i = 0; i < 6; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
 
-    // Drain RAM to 0 while holding Breach Time -> sacrifices 1 HP to trigger Neural Heat
+    // Drain RAM to 0 while holding E (BreachHeld) -> sacrifices 1 HP to trigger Neural Heat
     world.Player.Ram = 0.02f;
     world.Step(GameConfig.FixedDeltaTime, Idle with { BreachHeld = true });
 
     Assert.Equal(GameConfig.MaxHealth - 1, world.Player.Health);
     Assert.True(world.Player.IsNeuralHeatActive);
     Assert.Equal(1, world.Player.NeuralHeatTier);
+    Assert.Equal(1f, world.Player.NeuralHeatIntensity);
     Assert.True(world.Player.EffectiveMoveSpeed > GameConfig.MoveSpeed);
     Assert.True(world.Player.CurrentSlashDamage > GameConfig.BaseSlashDamage);
     Assert.Contains(GameEventType.NeuralHeatSurge, world.FrameEvents);
 
-    // Empowered slash deals 2 damage in one swing (4 HP Blader drops to 2 HP)
-    world.Step(GameConfig.FixedDeltaTime, Idle with { AttackPressed = true });
-    for (int i = 0; i < 6; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+    // Holding LMB (OverclockHeld) keeps Neural Heat sustained at full intensity while slashing
+    world.Step(GameConfig.FixedDeltaTime, Idle with { OverclockHeld = true, AttackPressed = true });
+    for (int i = 0; i < 6; i++) world.Step(GameConfig.FixedDeltaTime, Idle with { OverclockHeld = true });
     Assert.True(blader.Alive);
     Assert.Equal(GameConfig.BladerMaxHealth - 2, blader.Health);
+    Assert.Equal(1f, world.Player.NeuralHeatIntensity);
+
+    // Releasing both E and LMB causes Neural Heat to dissipate rapidly
+    for (int i = 0; i < 30; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+    Assert.False(world.Player.IsNeuralHeatActive);
+    Assert.Equal(0f, world.Player.NeuralHeatIntensity);
 
     // Refuses to self-kill when already at 1 HP
     world.Player.Health = 1;

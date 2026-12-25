@@ -9,7 +9,8 @@ public readonly record struct InputState(
     bool BreachHeld,
     bool ShortCircuitPressed,
     bool OverloadPressed,
-    bool RestartPressed);
+    bool RestartPressed,
+    bool OverclockHeld = false);
 
 public readonly record struct RectF(float X, float Y, float Width, float Height)
 {

@@ -86,12 +86,18 @@ internal sealed class NeonRenderer : IDisposable
 
     (float camX, float camY) = ComputeCameraTarget(world, screenW, screenH);
 
+    float shakeAmp = world.CameraShakeTimer > 0f ? 6.5f : 0f;
+    if (world.Player.IsNeuralHeatActive)
+    {
+      shakeAmp = MathF.Max(shakeAmp, world.Player.NeuralHeatIntensity * (2.8f + (world.Player.NeuralHeatTier * 1.7f)));
+    }
+
     float shakeX = 0f;
     float shakeY = 0f;
-    if (world.CameraShakeTimer > 0f)
+    if (shakeAmp > 0f)
     {
-      shakeX = (float)((_rng.NextDouble() * 2.0) - 1.0) * 6.5f;
-      shakeY = (float)((_rng.NextDouble() * 2.0) - 1.0) * 6.5f;
+      shakeX = (float)((_rng.NextDouble() * 2.0) - 1.0) * shakeAmp;
+      shakeY = (float)((_rng.NextDouble() * 2.0) - 1.0) * shakeAmp;
     }
 
     // 1. Render scene into offscreen HDR target
@@ -138,7 +144,7 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.ClearBackground(Color.Black);
 
     float heatRatio = world.Player.IsNeuralHeatActive
-        ? Math.Clamp(world.Player.NeuralHeatTier / (float)GameConfig.MaxNeuralHeatTier, 0.35f, 1f)
+        ? Math.Clamp(world.Player.NeuralHeatIntensity * (0.45f + (world.Player.NeuralHeatTier * 0.18f)), 0f, 1f)
         : 0f;
     Raylib.SetShaderValue(_bloomShader, _locResolution, new Vector2(screenW, screenH), ShaderUniformDataType.Vec2);
     Raylib.SetShaderValue(_bloomShader, _locBreachAmount, world.Player.BreachActive ? 1.0f : 0.0f, ShaderUniformDataType.Float);
@@ -147,7 +153,7 @@ internal sealed class NeonRenderer : IDisposable
 
     Raylib.BeginShaderMode(_bloomShader);
     var srcRect = new Rectangle(0f, 0f, _sceneTarget.Texture.Width, -_sceneTarget.Texture.Height);
-    var dstRect = new Rectangle(0f, 0f, screenW, screenH);
+    var dstRect = new Rectangle(shakeX * 0.45f, shakeY * 0.45f, screenW, screenH);
     Raylib.DrawTexturePro(_sceneTarget.Texture, srcRect, dstRect, Vector2.Zero, 0f, Color.White);
     Raylib.EndShaderMode();
 
@@ -321,7 +327,7 @@ internal sealed class NeonRenderer : IDisposable
       Raylib.DrawRectangleLines(18, 120, 344, 24, RenderPalette.WithAlpha(heatViolet, 0.85f));
       Raylib.DrawRectangle(18, 120, 4, 24, heatViolet);
       Raylib.DrawText($"NEURAL HEAT x{world.Player.NeuralHeatTier}  ATK {world.Player.CurrentSlashDamage}  SPD +{speedPct}%", 32, 125, 13, heatViolet);
-      float heatFrac = Math.Clamp(world.Player.NeuralHeatTimer / GameConfig.NeuralHeatDuration, 0f, 1f);
+      float heatFrac = Math.Clamp(world.Player.NeuralHeatIntensity, 0f, 1f);
       Raylib.DrawRectangle(286, 126, (int)(66f * heatFrac), 10, RenderPalette.NeonHotPink);
     }
 

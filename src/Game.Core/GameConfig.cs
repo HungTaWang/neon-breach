@@ -44,8 +44,8 @@ public static class GameConfig
   public const float OverloadExplosionRadius = 210f;
 
   // Neural Heat & Damage Scaling
-  public const float NeuralHeatDuration = 6.5f;
-  public const float NeuralHeatPulseInterval = 1.65f;
+  public const float NeuralHeatDecayPerSecond = 2.6f;
+  public const float NeuralHeatPulseInterval = 1.50f;
   public const int MaxNeuralHeatTier = 3;
   public const int BaseSlashDamage = 1;
   public const int IaijutsuBaseDamage = 2;

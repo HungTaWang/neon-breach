@@ -86,7 +86,7 @@ public sealed class GameWorld
     Player.BreachActive = false;
     Player.Ram = GameConfig.MaxRam;
     Player.Health = GameConfig.MaxHealth;
-    Player.NeuralHeatTimer = 0f;
+    Player.NeuralHeatIntensity = 0f;
     Player.NeuralHeatTier = 0;
     Player.NeuralHeatDrainCooldown = 0f;
 
@@ -182,7 +182,7 @@ public sealed class GameWorld
       return;
     }
 
-    UpdateBreachAndRam(dt, input.BreachHeld);
+    UpdateBreachAndRam(dt, input.BreachHeld, input.OverclockHeld);
     ProcessQuickhacks(input);
 
     float worldDt = dt * TimeScale;
@@ -196,54 +196,56 @@ public sealed class GameWorld
     CheckGoalOrFall();
   }
 
-  private void UpdateBreachAndRam(float dt, bool breachHeld)
+  private void UpdateBreachAndRam(float dt, bool breachHeld, bool overclockHeld)
   {
-    if (Player.NeuralHeatTimer > 0f)
-    {
-      Player.NeuralHeatTimer = MathF.Max(0f, Player.NeuralHeatTimer - dt);
-      if (Player.NeuralHeatTimer <= 0f)
-      {
-        Player.NeuralHeatTier = 0;
-      }
-    }
-
     if (Player.NeuralHeatDrainCooldown > 0f)
     {
       Player.NeuralHeatDrainCooldown = MathF.Max(0f, Player.NeuralHeatDrainCooldown - dt);
     }
 
-    if (breachHeld)
-    {
-      if (Player.Ram > 0.05f)
-      {
-        Player.BreachActive = true;
-        Player.Ram = MathF.Max(0f, Player.Ram - (GameConfig.BreachDrainPerSecond * dt));
-      }
+    bool triggerOrSustainHeat = breachHeld || (overclockHeld && (Player.Ram <= 0.05f || Player.IsNeuralHeatActive));
 
-      if (Player.Ram <= 0.05f)
-      {
-        Player.Ram = 0f;
-        if (Player.Health > 1 && Player.NeuralHeatDrainCooldown <= 0f)
-        {
-          // Burn 1 HP to force Neural Heat Overdrive when RAM bottoms out
-          Player.Health -= 1;
-          Player.NeuralHeatTier = Math.Min(GameConfig.MaxNeuralHeatTier, Player.NeuralHeatTier + 1);
-          Player.NeuralHeatTimer = GameConfig.NeuralHeatDuration;
-          Player.NeuralHeatDrainCooldown = GameConfig.NeuralHeatPulseInterval;
-          Player.BreachActive = true;
-          CameraShakeTimer = 0.16f;
-          _frameEvents.Add(GameEventType.NeuralHeatSurge);
-        }
-        else
-        {
-          Player.BreachActive = Player.NeuralHeatDrainCooldown > 0.45f && Player.IsNeuralHeatActive;
-        }
-      }
+    if (breachHeld && Player.Ram > 0.05f)
+    {
+      Player.BreachActive = true;
+      Player.Ram = MathF.Max(0f, Player.Ram - (GameConfig.BreachDrainPerSecond * dt));
     }
-    else
+    else if (!breachHeld)
     {
       Player.BreachActive = false;
       Player.Ram = MathF.Min(GameConfig.MaxRam, Player.Ram + (GameConfig.RamRegenPerSecond * dt));
+    }
+
+    if (triggerOrSustainHeat && Player.Ram <= 0.05f)
+    {
+      Player.Ram = 0f;
+      if (Player.Health > 1 && Player.NeuralHeatDrainCooldown <= 0f)
+      {
+        // Burn 1 HP when RAM hits 0 to force/escalate Neural Heat while holding E or LMB
+        Player.Health -= 1;
+        Player.NeuralHeatTier = Math.Min(GameConfig.MaxNeuralHeatTier, Player.NeuralHeatTier + 1);
+        Player.NeuralHeatIntensity = 1f;
+        Player.NeuralHeatDrainCooldown = GameConfig.NeuralHeatPulseInterval;
+        CameraShakeTimer = 0.18f;
+        _frameEvents.Add(GameEventType.NeuralHeatSurge);
+      }
+      else if (Player.IsNeuralHeatActive)
+      {
+        // Maintain active overdrive while E or LMB remains held
+        Player.NeuralHeatIntensity = 1f;
+      }
+
+      Player.BreachActive = breachHeld && Player.IsNeuralHeatActive;
+    }
+    else if (!triggerOrSustainHeat && Player.NeuralHeatIntensity > 0f)
+    {
+      // Rapidly dissipate Neural Heat once E and LMB are released
+      Player.NeuralHeatIntensity = MathF.Max(0f, Player.NeuralHeatIntensity - (GameConfig.NeuralHeatDecayPerSecond * dt));
+      if (Player.NeuralHeatIntensity <= 0.01f)
+      {
+        Player.NeuralHeatIntensity = 0f;
+        Player.NeuralHeatTier = 0;
+      }
     }
   }
 

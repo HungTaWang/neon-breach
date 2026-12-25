@@ -24,14 +24,37 @@ void main()
     vec2 centeredUv = fragTexCoord - vec2(0.5);
     float edgeDist = length(centeredUv);
 
-    // Edge-weighted chromatic aberration, intensified during Breach Time
-    float shift = (0.00048 + breachAmount * 0.0030) * (0.45 + edgeDist * 1.15);
+    vec2 sampleUv = fragTexCoord;
+    if (neuralHeat > 0.01)
+    {
+        float jitterTick = floor(timeSec * 48.0);
+        vec2 uvJitter = (vec2(hash21(vec2(jitterTick, 1.7)), hash21(vec2(jitterTick, 4.3))) - 0.5) * 0.009 * neuralHeat;
+        float blockPx = mix(1.5, 4.8, neuralHeat);
+        vec2 grid = max(resolution / blockPx, vec2(110.0));
+        vec2 pixUv = (floor((sampleUv + uvJitter) * grid) + 0.5) / grid;
+        sampleUv = clamp(mix(sampleUv + uvJitter, pixUv, 0.72 * neuralHeat), vec2(0.0), vec2(1.0));
+    }
+
+    // Edge-weighted chromatic aberration, intensified during Breach Time & Neural Heat
+    float shift = (0.00048 + breachAmount * 0.0030 + neuralHeat * 0.0038) * (0.45 + edgeDist * 1.15);
     vec2 dir = edgeDist > 0.001 ? normalize(centeredUv) : vec2(1.0, 0.0);
 
-    float r = texture(texture0, fragTexCoord + dir * shift).r;
-    float g = texture(texture0, fragTexCoord).g;
-    float b = texture(texture0, fragTexCoord - dir * shift).b;
+    float r = texture(texture0, clamp(sampleUv + dir * shift, vec2(0.0), vec2(1.0))).r;
+    float g = texture(texture0, sampleUv).g;
+    float b = texture(texture0, clamp(sampleUv - dir * shift, vec2(0.0), vec2(1.0))).b;
     vec3 base = vec3(r, g, b);
+
+    // Full-screen multi-tap pixel blur when Neural Heat approaches critical limit
+    if (neuralHeat > 0.01)
+    {
+        vec2 blurStep = texel * (1.8 + 4.0 * neuralHeat);
+        vec3 b0 = texture(texture0, clamp(sampleUv + vec2( blurStep.x,  blurStep.y), vec2(0.0), vec2(1.0))).rgb;
+        vec3 b1 = texture(texture0, clamp(sampleUv + vec2(-blurStep.x,  blurStep.y), vec2(0.0), vec2(1.0))).rgb;
+        vec3 b2 = texture(texture0, clamp(sampleUv + vec2( blurStep.x, -blurStep.y), vec2(0.0), vec2(1.0))).rgb;
+        vec3 b3 = texture(texture0, clamp(sampleUv + vec2(-blurStep.x, -blurStep.y), vec2(0.0), vec2(1.0))).rgb;
+        vec3 blurred = (base + b0 + b1 + b2 + b3) * 0.2;
+        base = mix(base, blurred, 0.85 * neuralHeat);
+    }
 
     // High-threshold dual-ring optical bloom targeting katana, plasma bolts, lasers & Cyan platform trims
     vec2 ringOffsets[8] = vec2[](
