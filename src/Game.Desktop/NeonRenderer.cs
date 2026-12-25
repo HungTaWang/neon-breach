@@ -447,6 +447,10 @@ internal sealed class NeonRenderer : IDisposable
 
       Color tint = d.StunTimer > 0f ? new Color(255, 220, 110, 255) : Color.White;
 
+      float hoverOffset = d.Kind == EnemyKind.Gunship
+          ? MathF.Sin((_clock * 4.5f) + (d.PatrolMinX * 0.015f)) * 3.5f
+          : 0f;
+
       if (d.Kind == EnemyKind.Trooper)
       {
         var dst = ComputeSpriteBox(d.X, d.Y, d.Width, d.Height, _trooperTex, targetDrawHeight: 66f);
@@ -454,18 +458,21 @@ internal sealed class NeonRenderer : IDisposable
       }
       else
       {
-        float hoverOffset = MathF.Sin((_clock * 4.5f) + d.X) * 3.5f;
         var dst = new Rectangle(d.X - 6f, d.Y - 4f + hoverOffset, d.Width + 12f, d.Height + 10f);
         DrawFlippedSprite(_gunshipTex, dst, facingRight: d.Facing < 0, tint);
-        Raylib.DrawCircle((int)d.Bounds.CenterX, (int)(d.Bounds.Bottom + hoverOffset), 6f, new Color(255, 70, 130, 175));
+        Raylib.DrawCircleV(
+            new System.Numerics.Vector2(d.Bounds.CenterX, d.Bounds.Bottom + hoverOffset),
+            6f,
+            new Color(255, 70, 130, 175));
       }
 
       if (d.MuzzleFlashTimer > 0f)
       {
         float mx = d.Bounds.CenterX + (d.Facing * (d.Width * 0.56f));
-        float my = d.Kind == EnemyKind.Trooper ? d.Y + 19f : d.Bounds.CenterY + 6f;
-        Raylib.DrawCircle((int)mx, (int)my, 13f, new Color(255, 90, 150, 195));
-        Raylib.DrawCircle((int)mx, (int)my, 6f, Color.White);
+        float my = d.Kind == EnemyKind.Trooper ? d.Y + 19f : d.Bounds.CenterY + 6f + hoverOffset;
+        var muzzlePos = new System.Numerics.Vector2(mx, my);
+        Raylib.DrawCircleV(muzzlePos, 13f, new Color(255, 90, 150, 195));
+        Raylib.DrawCircleV(muzzlePos, 6f, Color.White);
       }
 
       if (d.StunTimer > 0f)

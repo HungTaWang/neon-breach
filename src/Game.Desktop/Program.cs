@@ -29,6 +29,10 @@ internal static class Program
       }
 
       float frameDt = MathF.Min(Raylib.GetFrameTime(), 0.05f);
+      if (MathF.Abs(frameDt - GameConfig.FixedDeltaTime) <= 0.002f)
+      {
+        frameDt = GameConfig.FixedDeltaTime;
+      }
 
       var input = ReadInput();
       if (input.RestartPressed)

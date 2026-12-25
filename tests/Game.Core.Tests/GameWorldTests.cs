@@ -175,4 +175,37 @@ public sealed class GameWorldTests
       if (File.Exists(tempFile)) File.Delete(tempFile);
     }
   }
+
+  [Fact]
+  public void GunshipPreservesFacingInsideOverheadDeadzone()
+  {
+    var gunship = new EnemyDrone(200f, 220f, 200f, 200f, EnemyKind.Gunship);
+    var world = new GameWorld(CreateFlatArena(gunship));
+
+    world.Step(GameConfig.FixedDeltaTime, Idle);
+    Assert.Equal(-1, gunship.Facing);
+
+    bool checkedInsidePositiveDeadzone = false;
+    bool flippedPastDeadzone = false;
+    var walkRight = Idle with { MoveX = 1f };
+    for (int i = 0; i < 120; i++)
+    {
+      world.Step(GameConfig.FixedDeltaTime, walkRight);
+      float dx = world.Player.Bounds.CenterX - gunship.Bounds.CenterX;
+      if (dx > 0f && dx <= 16f)
+      {
+        checkedInsidePositiveDeadzone = true;
+        Assert.Equal(-1, gunship.Facing);
+      }
+      else if (dx > 16f)
+      {
+        flippedPastDeadzone = true;
+        Assert.Equal(1, gunship.Facing);
+        break;
+      }
+    }
+
+    Assert.True(checkedInsidePositiveDeadzone);
+    Assert.True(flippedPastDeadzone);
+  }
 }

@@ -426,9 +426,17 @@ public sealed class GameWorld
       }
 
       float dxToPlayer = playerCenterX - drone.Bounds.CenterX;
-      drone.Facing = MathF.Abs(dxToPlayer) < 500f
-          ? (dxToPlayer >= 0f ? 1 : -1)
-          : (drone.PatrolDir >= 0f ? 1 : -1);
+      if (MathF.Abs(dxToPlayer) < 500f)
+      {
+        if (MathF.Abs(dxToPlayer) > 16f)
+        {
+          drone.Facing = dxToPlayer >= 0f ? 1 : -1;
+        }
+      }
+      else
+      {
+        drone.Facing = drone.PatrolDir >= 0f ? 1 : -1;
+      }
 
       drone.FireCooldown -= worldDt;
       if (drone.FireCooldown <= 0f)
