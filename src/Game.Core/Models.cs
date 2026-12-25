@@ -56,6 +56,7 @@ public enum EnemyKind
 {
   Trooper,
   Gunship,
+  Blader,
 }
 
 public sealed class EnemyDrone
@@ -78,18 +79,31 @@ public sealed class EnemyDrone
   public float X { get; set; }
   public float Y { get; set; }
   public EnemyKind Kind { get; }
-  public float Width => Kind == EnemyKind.Trooper ? 34f : 72f;
-  public float Height => Kind == EnemyKind.Trooper ? 54f : 36f;
+  public float Width => Kind == EnemyKind.Gunship ? 72f : 34f;
+  public float Height => Kind == EnemyKind.Gunship ? 36f : 54f;
   public float PatrolMinX { get; }
   public float PatrolMaxX { get; }
   public float PatrolDir { get; set; } = -1f;
   public int Facing { get; set; } = -1;
   public float FireCooldown { get; set; }
   public float MuzzleFlashTimer { get; set; }
+  public float MeleeWindupTimer { get; set; }
+  public float MeleeStrikeTimer { get; set; }
+  public float MeleeCooldown { get; set; }
+  public bool IsWindingUpMelee => MeleeWindupTimer > 0f;
+  public bool IsMeleeStriking => MeleeStrikeTimer > 0f;
   public float StunTimer { get; set; }
   public bool Alive { get; set; } = true;
 
   public RectF Bounds => new(X, Y, Width, Height);
+
+  public RectF? CurrentMeleeSlashBounds => IsMeleeStriking
+      ? new RectF(
+          Facing > 0 ? X + (Width * 0.45f) : X - GameConfig.BladerStrikeRangeX + (Width * 0.55f),
+          Y - 2f,
+          GameConfig.BladerStrikeRangeX,
+          GameConfig.BladerStrikeRangeY)
+      : null;
 }
 
 public sealed class Projectile
@@ -125,6 +139,7 @@ public enum GameEventType
   Slash,
   Parry,
   EnemyFired,
+  EnemyMeleeStrike,
   EnemyDown,
   QuickhackShortCircuit,
   QuickhackOverload,

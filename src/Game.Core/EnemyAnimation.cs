@@ -4,12 +4,14 @@ public enum EnemyAnimState
 {
   Idle,
   Walk,
+  Windup,
+  Slash,
 }
 
 /// <summary>Resolved sprite sheet state and frame index for an enemy.</summary>
 public readonly record struct EnemyAnimationFrame(EnemyAnimState State, int FrameIndex, int FrameCount);
 
-/// <summary>Deterministic enemy animation state evaluator driven by patrol state and elapsed world time.</summary>
+/// <summary>Deterministic enemy animation state evaluator driven by patrol/combat state and elapsed world time.</summary>
 public static class EnemyAnimator
 {
   public const int WalkFrameCount = 6;
@@ -17,10 +19,25 @@ public static class EnemyAnimator
 
   public static EnemyAnimationFrame Evaluate(EnemyDrone enemy, float animTimeSeconds)
   {
-    if (enemy.Kind != EnemyKind.Trooper ||
-        !enemy.Alive ||
-        enemy.StunTimer > 0f ||
-        enemy.PatrolMaxX <= enemy.PatrolMinX)
+    if (!enemy.Alive || enemy.Kind == EnemyKind.Gunship)
+    {
+      return new EnemyAnimationFrame(EnemyAnimState.Idle, 0, 1);
+    }
+
+    if (enemy.Kind == EnemyKind.Blader)
+    {
+      if (enemy.IsMeleeStriking)
+      {
+        return new EnemyAnimationFrame(EnemyAnimState.Slash, 0, 1);
+      }
+
+      if (enemy.IsWindingUpMelee)
+      {
+        return new EnemyAnimationFrame(EnemyAnimState.Windup, 0, 1);
+      }
+    }
+
+    if (enemy.StunTimer > 0f || enemy.PatrolMaxX <= enemy.PatrolMinX)
     {
       return new EnemyAnimationFrame(EnemyAnimState.Idle, 0, 1);
     }

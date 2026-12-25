@@ -270,4 +270,85 @@ public sealed class GameWorldTests
     float movedDistance = MathF.Abs(patrolWorld.Drones[0].X - beforeX);
     Assert.InRange(movedDistance, GameConfig.TrooperPatrolSpeed - 1f, GameConfig.TrooperPatrolSpeed + 1f);
   }
+
+  [Fact]
+  public void BladerChasesWindsUpAndDamagesUnprotectedPlayer()
+  {
+    var blader = new EnemyDrone(270f, 346f, 60f, 520f, EnemyKind.Blader);
+    var world = new GameWorld(CreateFlatArena(blader));
+
+    for (int i = 0; i < 6; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+    int startHp = world.Player.Health;
+    float chaseStartX = blader.X;
+
+    bool enteredWindup = false;
+    bool struckPlayer = false;
+    for (int i = 0; i < 160; i++)
+    {
+      world.Step(GameConfig.FixedDeltaTime, Idle);
+      if (blader.IsWindingUpMelee)
+      {
+        enteredWindup = true;
+        Assert.True(blader.X < chaseStartX);
+      }
+      if (world.FrameEvents.Contains(GameEventType.EnemyMeleeStrike))
+      {
+        struckPlayer = true;
+      }
+      if (world.Player.Health < startHp)
+      {
+        break;
+      }
+    }
+
+    Assert.True(enteredWindup);
+    Assert.True(struckPlayer);
+    Assert.Equal(startHp - 1, world.Player.Health);
+  }
+
+  [Fact]
+  public void PlayerSlashClashesWithActiveBladerStrikeForParryAndStun()
+  {
+    var blader = new EnemyDrone(152f, 346f, 60f, 400f, EnemyKind.Blader);
+    var world = new GameWorld(CreateFlatArena(blader));
+    int startHp = world.Player.Health;
+
+    // Wait for wind-up to begin, then advance until the final pre-strike tick
+    for (int i = 0; i < 60 && !blader.IsWindingUpMelee; i++)
+    {
+      world.Step(GameConfig.FixedDeltaTime, Idle);
+    }
+    Assert.True(blader.IsWindingUpMelee);
+
+    while (blader.IsWindingUpMelee && blader.MeleeWindupTimer > GameConfig.FixedDeltaTime)
+    {
+      world.Step(GameConfig.FixedDeltaTime, Idle);
+    }
+
+    // Slashing right as Blader releases strike triggers a sword clash parry instead of damage
+    world.Step(GameConfig.FixedDeltaTime, Idle with { MoveX = 1f, AttackPressed = true });
+
+    Assert.Contains(GameEventType.Parry, world.FrameEvents);
+    Assert.Equal(1, world.Parries);
+    Assert.True(world.Score >= 200);
+    Assert.True(blader.Alive);
+    Assert.True(blader.StunTimer > 1.0f);
+    Assert.False(blader.IsMeleeStriking);
+    Assert.Equal(startHp, world.Player.Health);
+    Assert.Equal(EnemyAnimState.Idle, EnemyAnimator.Evaluate(blader, 0.25f).State);
+  }
+
+  [Fact]
+  public void EnemyAnimatorEvaluatesBladerCombatStates()
+  {
+    var blader = new EnemyDrone(300f, 346f, 200f, 400f, EnemyKind.Blader);
+    Assert.Equal(EnemyAnimState.Walk, EnemyAnimator.Evaluate(blader, 0.16f).State);
+
+    blader.MeleeWindupTimer = 0.25f;
+    Assert.Equal(EnemyAnimState.Windup, EnemyAnimator.Evaluate(blader, 0.16f).State);
+
+    blader.MeleeWindupTimer = 0f;
+    blader.MeleeStrikeTimer = 0.10f;
+    Assert.Equal(EnemyAnimState.Slash, EnemyAnimator.Evaluate(blader, 0.16f).State);
+  }
 }

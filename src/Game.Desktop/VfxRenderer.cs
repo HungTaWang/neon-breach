@@ -415,6 +415,7 @@ internal sealed class VfxRenderer : IDisposable
 
     Raylib.SetShaderValue(_slashShader, _locSlashProgress, t, ShaderUniformDataType.Float);
     Raylib.SetShaderValue(_slashShader, _locSlashTime, clock, ShaderUniformDataType.Float);
+    SetSlashPalette(RenderPalette.CryoCyan, RenderPalette.NeonHotPink);
 
     Raylib.BeginBlendMode(BlendMode.Additive);
     Raylib.BeginShaderMode(_slashShader);
@@ -448,6 +449,74 @@ internal sealed class VfxRenderer : IDisposable
     RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 68f * flareFade, 5f * flareFade, -42f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.56f * flareFade));
 
     Raylib.EndBlendMode();
+  }
+
+  private void SetSlashPalette(Color primary, Color fringe)
+  {
+    Raylib.SetShaderValue(
+        _slashShader,
+        _locSlashPrimary,
+        new Vector3(primary.R / 255f, primary.G / 255f, primary.B / 255f),
+        ShaderUniformDataType.Vec3);
+    Raylib.SetShaderValue(
+        _slashShader,
+        _locSlashFringe,
+        new Vector3(fringe.R / 255f, fringe.G / 255f, fringe.B / 255f),
+        ShaderUniformDataType.Vec3);
+  }
+
+  private void DrawBladerCombatVfx(EnemyDrone d, float clock)
+  {
+    // Persistent heated crimson edge glint along held cyber-katana
+    Vector2 edgePos = new(d.Bounds.CenterX + (d.Facing * 20f), d.Y + 12f);
+    float edgeAngle = d.Facing > 0 ? 35f : 145f;
+    float pulse = 0.78f + (0.22f * MathF.Sin((clock * 10f) + d.PatrolMinX));
+    RenderPalette.DrawOpticalFlare(_flareTex, edgePos, 36f, 4.5f, edgeAngle, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.50f * pulse));
+
+    if (d.IsWindingUpMelee)
+    {
+      float charge = 1f - Math.Clamp(d.MeleeWindupTimer / GameConfig.BladerWindupDuration, 0f, 1f);
+      Vector2 visorPos = new(d.Bounds.CenterX + (d.Facing * 6f), d.Y + 9f);
+      float flareScale = 0.55f + (charge * 0.85f);
+      RenderPalette.DrawOpticalGlow(_glowTex, visorPos, 20f * flareScale, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.45f + (charge * 0.45f)));
+      RenderPalette.DrawOpticalFlare(_flareTex, visorPos, 86f * flareScale, 7f * flareScale, 0f, RenderPalette.WithAlpha(RenderPalette.CyberGold, 0.40f + (charge * 0.55f)));
+      RenderPalette.DrawOpticalFlare(_flareTex, visorPos, 48f * flareScale, 4.5f, 90f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.35f + (charge * 0.60f)));
+      return;
+    }
+
+    if (d.IsMeleeStriking)
+    {
+      float t = 1f - Math.Clamp(d.MeleeStrikeTimer / GameConfig.BladerStrikeDuration, 0f, 1f);
+      float cx = d.Bounds.CenterX + (d.Facing * 4f);
+      float cy = d.Bounds.CenterY - 2f;
+      float headEase = 1f - MathF.Pow(1f - t, 2.8f);
+      float tailEase = MathF.Pow(t, 1.8f);
+      float headDeg = -112f + (headEase * 204f);
+      float tailDeg = -126f + (tailEase * 110f);
+      float maxThick = 24f * (1f - (t * 0.28f));
+
+      Raylib.SetShaderValue(_slashShader, _locSlashProgress, t, ShaderUniformDataType.Float);
+      Raylib.SetShaderValue(_slashShader, _locSlashTime, clock + 1.7f, ShaderUniformDataType.Float);
+      SetSlashPalette(RenderPalette.SurgicalCrimson, RenderPalette.WarningOrange);
+
+      Raylib.BeginShaderMode(_slashShader);
+      Rlgl.DisableBackfaceCulling();
+      Rlgl.SetTexture(_whiteTex.Id);
+      Rlgl.Begin((int)DrawMode.Triangles);
+      Rlgl.Color4ub(255, 255, 255, 255);
+      Vector2 peakPos = EmitSlashArcRibbon(cx, cy, d.Facing, tailDeg, headDeg, baseRadius: 34f, maxThick, segments: 20, out _);
+      Rlgl.End();
+      Rlgl.DrawRenderBatchActive();
+      Rlgl.SetTexture(0);
+      Rlgl.EnableBackfaceCulling();
+      Raylib.EndShaderMode();
+
+      SetSlashPalette(RenderPalette.CryoCyan, RenderPalette.NeonHotPink);
+
+      float fade = 1f - (t * 0.45f);
+      RenderPalette.DrawOpticalGlow(_glowTex, peakPos, 22f * fade, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.72f * fade));
+      RenderPalette.DrawOpticalFlare(_flareTex, peakPos, 84f * fade, 7f * fade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.85f * fade));
+    }
   }
 
   private static Vector2 EmitSlashArcRibbon(
@@ -558,6 +627,12 @@ internal sealed class VfxRenderer : IDisposable
     foreach (var d in world.Drones)
     {
       if (!d.Alive || d.StunTimer > 0f) continue;
+
+      if (d.Kind == EnemyKind.Blader)
+      {
+        DrawBladerCombatVfx(d, clock);
+        continue;
+      }
 
       if (d.Kind == EnemyKind.Gunship)
       {

@@ -20,6 +20,8 @@
     <EmbeddedResource Include="Assets\runner_slash.png" />
     <EmbeddedResource Include="Assets\corp_trooper.png" />
     <EmbeddedResource Include="Assets\corp_trooper_walk.png" />
+    <EmbeddedResource Include="Assets\corp_blader.png" />
+    <EmbeddedResource Include="Assets\corp_blader_walk.png" />
     <EmbeddedResource Include="Assets\corp_gunship.png" />
     <EmbeddedResource Include="Assets\bloom.fs" />
     <EmbeddedResource Include="Assets\afterimage.fs" />

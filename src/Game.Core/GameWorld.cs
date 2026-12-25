@@ -436,6 +436,14 @@ public sealed class GameWorld
       if (drone.StunTimer > 0f)
       {
         drone.StunTimer = MathF.Max(0f, drone.StunTimer - worldDt);
+        drone.MeleeWindupTimer = 0f;
+        drone.MeleeStrikeTimer = 0f;
+        continue;
+      }
+
+      if (drone.Kind == EnemyKind.Blader)
+      {
+        UpdateBlader(drone, worldDt, playerCenterX, playerCenterY);
         continue;
       }
 
@@ -529,19 +537,37 @@ public sealed class GameWorld
     var slash = Player.CurrentSlashArc;
     RectF? slashRect = slash is { } s ? new RectF(s.X, s.Y, s.Width, s.Height) : null;
 
-    // 1. Katana slash destroys drones & parries incoming projectiles
+    // 1. Katana slash destroys drones, clashes enemy blades, & parries incoming projectiles
     if (slashRect is { } sr)
     {
       foreach (var drone in _drones)
       {
-        if (drone.Alive && sr.Intersects(drone.Bounds))
+        if (!drone.Alive) continue;
+
+        bool bodyHit = sr.Intersects(drone.Bounds);
+        bool bladeClash = drone.CurrentMeleeSlashBounds is { } eb && sr.Intersects(eb);
+        if (!bodyHit && !bladeClash) continue;
+
+        if (drone.Kind == EnemyKind.Blader && drone.IsMeleeStriking)
         {
-          drone.Alive = false;
+          drone.MeleeWindupTimer = 0f;
+          drone.MeleeStrikeTimer = 0f;
+          drone.MeleeCooldown = GameConfig.BladerAttackCooldown * 1.4f;
+          drone.StunTimer = 1.6f;
+          drone.X = Math.Clamp(drone.X + (Player.Facing * 44f), drone.PatrolMinX, drone.PatrolMaxX);
+          Parries++;
           Score += 200;
-          HitStopTimer = GameConfig.HitStopDuration;
-          CameraShakeTimer = 0.12f;
-          _frameEvents.Add(GameEventType.EnemyDown);
+          HitStopTimer = GameConfig.HitStopDuration * 1.35f;
+          CameraShakeTimer = 0.16f;
+          _frameEvents.Add(GameEventType.Parry);
+          continue;
         }
+
+        drone.Alive = false;
+        Score += 200;
+        HitStopTimer = GameConfig.HitStopDuration;
+        CameraShakeTimer = 0.12f;
+        _frameEvents.Add(GameEventType.EnemyDown);
       }
 
       foreach (var proj in _projectiles)
@@ -588,6 +614,91 @@ public sealed class GameWorld
         DamagePlayer(1);
       }
     }
+
+    // 3. Active corporate Blader melee strikes damage unprotected players
+    if (!Player.IsInvulnerable)
+    {
+      foreach (var drone in _drones)
+      {
+        if (drone.Alive && drone.StunTimer <= 0f && drone.CurrentMeleeSlashBounds is { } enemySlash && enemySlash.Intersects(Player.Bounds))
+        {
+          DamagePlayer(1);
+          break;
+        }
+      }
+    }
+  }
+
+  private void UpdateBlader(EnemyDrone drone, float worldDt, float playerCenterX, float playerCenterY)
+  {
+    drone.MeleeCooldown = MathF.Max(0f, drone.MeleeCooldown - worldDt);
+
+    float dxToPlayer = playerCenterX - drone.Bounds.CenterX;
+    float dyToPlayer = playerCenterY - drone.Bounds.CenterY;
+
+    if (drone.MeleeStrikeTimer > 0f)
+    {
+      drone.MeleeStrikeTimer = MathF.Max(0f, drone.MeleeStrikeTimer - worldDt);
+      drone.X = Math.Clamp(drone.X + (drone.Facing * 170f * worldDt), drone.PatrolMinX, drone.PatrolMaxX);
+      drone.PatrolDir = drone.Facing;
+      return;
+    }
+
+    if (drone.MeleeWindupTimer > 0f)
+    {
+      drone.MeleeWindupTimer = MathF.Max(0f, drone.MeleeWindupTimer - worldDt);
+      if (drone.MeleeWindupTimer > GameConfig.BladerWindupDuration * 0.55f && MathF.Abs(dxToPlayer) > 8f)
+      {
+        drone.Facing = dxToPlayer >= 0f ? 1 : -1;
+      }
+
+      if (drone.MeleeWindupTimer <= 0f)
+      {
+        drone.MeleeStrikeTimer = GameConfig.BladerStrikeDuration;
+        drone.MeleeCooldown = GameConfig.BladerAttackCooldown;
+        _frameEvents.Add(GameEventType.EnemyMeleeStrike);
+      }
+      return;
+    }
+
+    bool detectsPlayer = MathF.Abs(dxToPlayer) <= GameConfig.BladerDetectRangeX && MathF.Abs(dyToPlayer) <= 130f;
+    if (detectsPlayer)
+    {
+      if (MathF.Abs(dxToPlayer) > 8f)
+      {
+        drone.Facing = dxToPlayer >= 0f ? 1 : -1;
+      }
+
+      if (drone.MeleeCooldown <= 0f
+          && MathF.Abs(dxToPlayer) <= GameConfig.BladerAttackTriggerRangeX
+          && MathF.Abs(dyToPlayer) <= GameConfig.BladerStrikeRangeY)
+      {
+        drone.MeleeWindupTimer = GameConfig.BladerWindupDuration;
+        return;
+      }
+
+      if (MathF.Abs(dxToPlayer) > GameConfig.BladerAttackTriggerRangeX * 0.65f)
+      {
+        float chaseDir = dxToPlayer >= 0f ? 1f : -1f;
+        drone.PatrolDir = chaseDir;
+        drone.X = Math.Clamp(drone.X + (chaseDir * GameConfig.BladerChaseSpeed * worldDt), drone.PatrolMinX, drone.PatrolMaxX);
+      }
+      return;
+    }
+
+    drone.X += drone.PatrolDir * GameConfig.BladerPatrolSpeed * worldDt;
+    if (drone.X <= drone.PatrolMinX)
+    {
+      drone.X = drone.PatrolMinX;
+      drone.PatrolDir = 1f;
+    }
+    else if (drone.X >= drone.PatrolMaxX)
+    {
+      drone.X = drone.PatrolMaxX;
+      drone.PatrolDir = -1f;
+    }
+
+    drone.Facing = drone.PatrolDir >= 0f ? 1 : -1;
   }
 
   private void CheckGoalOrFall()

@@ -42,14 +42,15 @@ public static class SectorFactory
             new("AC-04", 2334f, 406f, 44f, 24f, "#00f5d4"),
         };
 
-    // Mix grounded Corporate Troopers on rooftops with hovering VTOL Gunships overhead
+    // Mix rifle Troopers, close-quarters Bladers on rooftops, and VTOL Gunships overhead
     var drones = new List<EnemyDrone>
         {
             new(620f, 386f, 560f, 730f, EnemyKind.Trooper),
-            new(1040f, 306f, 920f, 1220f, EnemyKind.Trooper),
+            new(1040f, 306f, 920f, 1220f, EnemyKind.Blader),
             new(1480f, 325f, 1360f, 1730f, EnemyKind.Gunship),
             new(1990f, 245f, 1890f, 2160f, EnemyKind.Gunship),
-            new(2440f, 376f, 2320f, 2720f, EnemyKind.Trooper),
+            new(2410f, 376f, 2320f, 2570f, EnemyKind.Blader),
+            new(2660f, 376f, 2560f, 2740f, EnemyKind.Trooper),
             new(2600f, 195f, 2420f, 2740f, EnemyKind.Gunship),
         };
 

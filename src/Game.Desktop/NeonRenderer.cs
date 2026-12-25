@@ -22,6 +22,8 @@ internal sealed class NeonRenderer : IDisposable
   private readonly Texture2D _runnerSlashTex;
   private readonly Texture2D _trooperTex;
   private readonly Texture2D _trooperWalkTex;
+  private readonly Texture2D _bladerTex;
+  private readonly Texture2D _bladerWalkTex;
   private readonly Texture2D _gunshipTex;
 
   private readonly Raylib_cs.Shader _bloomShader;
@@ -53,6 +55,8 @@ internal sealed class NeonRenderer : IDisposable
     _runnerSlashTex = LoadEmbeddedTexture("runner_slash.png");
     _trooperTex = LoadEmbeddedTexture("corp_trooper.png");
     _trooperWalkTex = LoadEmbeddedTexture("corp_trooper_walk.png");
+    _bladerTex = LoadEmbeddedTexture("corp_blader.png");
+    _bladerWalkTex = LoadEmbeddedTexture("corp_blader_walk.png");
     _gunshipTex = LoadEmbeddedTexture("corp_gunship.png");
 
     _bloomShader = Raylib.LoadShaderFromMemory(null, LoadEmbeddedText("bloom.fs"));
@@ -162,12 +166,25 @@ internal sealed class NeonRenderer : IDisposable
 
       Color tint = d.StunTimer > 0f ? new Color(255, 220, 128, 255) : Color.White;
 
-      if (d.Kind == EnemyKind.Trooper)
+      if (d.Kind == EnemyKind.Trooper || d.Kind == EnemyKind.Blader)
       {
         var anim = EnemyAnimator.Evaluate(d, world.ElapsedSeconds);
-        Texture2D tex = anim.State == EnemyAnimState.Walk ? _trooperWalkTex : _trooperTex;
+        bool isBlader = d.Kind == EnemyKind.Blader;
+        Texture2D tex = isBlader
+            ? (anim.State == EnemyAnimState.Walk ? _bladerWalkTex : _bladerTex)
+            : (anim.State == EnemyAnimState.Walk ? _trooperWalkTex : _trooperTex);
         int cellW = tex.Width / anim.FrameCount;
         var dst = RenderPalette.ComputeCellBox(d.X, d.Y, d.Width, d.Height, cellW, tex.Height, targetDrawHeight: 66f);
+
+        if (isBlader && anim.State == EnemyAnimState.Slash)
+        {
+          dst.X += d.Facing * 6f;
+        }
+        else if (isBlader && anim.State == EnemyAnimState.Windup)
+        {
+          dst.X -= d.Facing * 3f;
+        }
+
         RenderPalette.DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, dst, facingRight: d.Facing < 0, tint);
       }
       else
@@ -358,6 +375,8 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.UnloadTexture(_runnerSlashTex);
     Raylib.UnloadTexture(_trooperTex);
     Raylib.UnloadTexture(_trooperWalkTex);
+    Raylib.UnloadTexture(_bladerTex);
+    Raylib.UnloadTexture(_bladerWalkTex);
     Raylib.UnloadTexture(_gunshipTex);
   }
 }

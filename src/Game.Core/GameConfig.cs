@@ -44,4 +44,13 @@ public static class GameConfig
   // Enemies
   public const float TrooperPatrolSpeed = 38f;
   public const float GunshipPatrolSpeed = 58f;
+  public const float BladerPatrolSpeed = 48f;
+  public const float BladerChaseSpeed = 128f;
+  public const float BladerDetectRangeX = 340f;
+  public const float BladerAttackTriggerRangeX = 82f;
+  public const float BladerWindupDuration = 0.42f;
+  public const float BladerStrikeDuration = 0.14f;
+  public const float BladerAttackCooldown = 1.15f;
+  public const float BladerStrikeRangeX = 76f;
+  public const float BladerStrikeRangeY = 56f;
 }
