@@ -72,6 +72,7 @@ internal static class Program
         recordedOutcome = true;
       }
 
+      audio.Update(frameDt, world);
       renderer.Render(world, save, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
     }
 
