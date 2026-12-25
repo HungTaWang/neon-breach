@@ -52,25 +52,40 @@ public sealed class NeonSign
   public float FlashTimer { get; set; }
 }
 
+public enum EnemyKind
+{
+  Trooper,
+  Gunship,
+}
+
 public sealed class EnemyDrone
 {
-  public EnemyDrone(float x, float y, float patrolMinX, float patrolMaxX)
+  public EnemyDrone(
+      float x,
+      float y,
+      float patrolMinX,
+      float patrolMaxX,
+      EnemyKind kind = EnemyKind.Gunship)
   {
     X = x;
     Y = y;
     PatrolMinX = patrolMinX;
     PatrolMaxX = patrolMaxX;
-    FireCooldown = 1.2f;
+    Kind = kind;
+    FireCooldown = 1.1f;
   }
 
   public float X { get; set; }
   public float Y { get; set; }
-  public float Width => 34f;
-  public float Height => 26f;
+  public EnemyKind Kind { get; }
+  public float Width => Kind == EnemyKind.Trooper ? 34f : 72f;
+  public float Height => Kind == EnemyKind.Trooper ? 54f : 36f;
   public float PatrolMinX { get; }
   public float PatrolMaxX { get; }
-  public float PatrolDir { get; set; } = 1f;
+  public float PatrolDir { get; set; } = -1f;
+  public int Facing { get; set; } = -1;
   public float FireCooldown { get; set; }
+  public float MuzzleFlashTimer { get; set; }
   public float StunTimer { get; set; }
   public bool Alive { get; set; } = true;
 
@@ -90,7 +105,7 @@ public sealed class Projectile
   public RectF Bounds => new(X - 6f, Y - 6f, 12f, 12f);
 }
 
-public sealed record Afterimage(float X, float Y, float Alpha, bool IsDash);
+public sealed record Afterimage(float X, float Y, float Alpha, bool IsDash, int Facing);
 
 public sealed record SlashArc(float X, float Y, float Width, float Height, int Facing);
 
@@ -100,6 +115,7 @@ public enum GameEventType
   Dash,
   Slash,
   Parry,
+  EnemyFired,
   EnemyDown,
   QuickhackShortCircuit,
   QuickhackOverload,

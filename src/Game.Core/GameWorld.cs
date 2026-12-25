@@ -291,7 +291,7 @@ public sealed class GameWorld
       _afterimageSpawnTimer -= dt;
       if (_afterimageSpawnTimer <= 0f)
       {
-        _afterimages.Add(new Afterimage(Player.X, Player.Y, 0.85f, true));
+        _afterimages.Add(new Afterimage(Player.X, Player.Y, 0.85f, true, Player.Facing));
         _afterimageSpawnTimer = 0.025f;
       }
     }
@@ -325,7 +325,7 @@ public sealed class GameWorld
           Player.Vy = GameConfig.JumpVelocity * 0.92f;
           Player.AirJumpsRemaining--;
           Player.JumpBufferTimer = 0f;
-          _afterimages.Add(new Afterimage(Player.X, Player.Y, 0.65f, false));
+          _afterimages.Add(new Afterimage(Player.X, Player.Y, 0.65f, false, Player.Facing));
           _frameEvents.Add(GameEventType.Jump);
         }
       }
@@ -401,13 +401,19 @@ public sealed class GameWorld
     {
       if (!drone.Alive) continue;
 
+      if (drone.MuzzleFlashTimer > 0f)
+      {
+        drone.MuzzleFlashTimer = MathF.Max(0f, drone.MuzzleFlashTimer - worldDt);
+      }
+
       if (drone.StunTimer > 0f)
       {
         drone.StunTimer = MathF.Max(0f, drone.StunTimer - worldDt);
         continue;
       }
 
-      drone.X += drone.PatrolDir * 85f * worldDt;
+      float patrolSpeed = drone.Kind == EnemyKind.Trooper ? 68f : 96f;
+      drone.X += drone.PatrolDir * patrolSpeed * worldDt;
       if (drone.X <= drone.PatrolMinX)
       {
         drone.X = drone.PatrolMinX;
@@ -419,27 +425,36 @@ public sealed class GameWorld
         drone.PatrolDir = -1f;
       }
 
+      float dxToPlayer = playerCenterX - drone.Bounds.CenterX;
+      drone.Facing = MathF.Abs(dxToPlayer) < 500f
+          ? (dxToPlayer >= 0f ? 1 : -1)
+          : (drone.PatrolDir >= 0f ? 1 : -1);
+
       drone.FireCooldown -= worldDt;
       if (drone.FireCooldown <= 0f)
       {
         float dx = playerCenterX - drone.Bounds.CenterX;
         float dy = playerCenterY - drone.Bounds.CenterY;
         float dist = MathF.Sqrt((dx * dx) + (dy * dy));
-        if (dist > 1f && dist < 480f)
+        if (dist > 1f && dist < 500f)
         {
-          float speed = 340f;
+          float speed = drone.Kind == EnemyKind.Gunship ? 375f : 340f;
+          float spawnX = drone.Bounds.CenterX + (drone.Facing * (drone.Width * 0.42f));
+          float spawnY = drone.Kind == EnemyKind.Trooper ? drone.Y + 18f : drone.Bounds.CenterY + 6f;
           _projectiles.Add(new Projectile
           {
-            X = drone.Bounds.CenterX,
-            Y = drone.Bounds.CenterY,
+            X = spawnX,
+            Y = spawnY,
             Vx = (dx / dist) * speed,
             Vy = (dy / dist) * speed,
           });
-          drone.FireCooldown = 1.65f;
+          drone.FireCooldown = drone.Kind == EnemyKind.Gunship ? 1.45f : 1.70f;
+          drone.MuzzleFlashTimer = 0.12f;
+          _frameEvents.Add(GameEventType.EnemyFired);
         }
         else
         {
-          drone.FireCooldown = 0.4f;
+          drone.FireCooldown = 0.35f;
         }
       }
     }

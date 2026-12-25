@@ -8,6 +8,14 @@
     <PackageReference Include="Raylib-cs" Version="8.1.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\backdrop_warzone.png" />
+    <EmbeddedResource Include="Assets\runner_cyberpunk.png" />
+    <EmbeddedResource Include="Assets\corp_trooper.png" />
+    <EmbeddedResource Include="Assets\corp_gunship.png" />
+    <EmbeddedResource Include="Assets\bloom.fs" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>NeonBreach</AssemblyName>

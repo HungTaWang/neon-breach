@@ -12,7 +12,7 @@ internal static class Program
     Raylib.SetTargetFPS(60);
 
     using var audio = new SynthAudio();
-    var renderer = new NeonRenderer();
+    using var renderer = new NeonRenderer();
     var world = new GameWorld();
     var saveStore = new SaveStore();
     var save = saveStore.Load();
@@ -29,7 +29,6 @@ internal static class Program
       }
 
       float frameDt = MathF.Min(Raylib.GetFrameTime(), 0.05f);
-      renderer.UpdateEffects(frameDt);
 
       var input = ReadInput();
       if (input.RestartPressed)
@@ -45,6 +44,7 @@ internal static class Program
         {
           world.Step(GameConfig.FixedDeltaTime, input);
           audio.PlayEvents(world.FrameEvents);
+          renderer.UpdateEffects(GameConfig.FixedDeltaTime, world);
           accumulator -= GameConfig.FixedDeltaTime;
 
           // Consume edge-triggered inputs only on the first fixed step of a render frame

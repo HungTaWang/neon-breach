@@ -23,6 +23,7 @@ internal sealed class SynthAudio : IDisposable
       _sounds[GameEventType.Dash] = CreateTone(540f, 180f, 0.14f, 0.24f, true);
       _sounds[GameEventType.Slash] = CreateTone(720f, 220f, 0.09f, 0.26f, true);
       _sounds[GameEventType.Parry] = CreateTone(1180f, 1760f, 0.18f, 0.35f, false);
+      _sounds[GameEventType.EnemyFired] = CreateTone(640f, 240f, 0.08f, 0.18f, true);
       _sounds[GameEventType.EnemyDown] = CreateTone(310f, 95f, 0.20f, 0.30f, true);
       _sounds[GameEventType.QuickhackShortCircuit] = CreateTone(880f, 440f, 0.16f, 0.28f, false);
       _sounds[GameEventType.QuickhackOverload] = CreateTone(180f, 55f, 0.32f, 0.38f, true);

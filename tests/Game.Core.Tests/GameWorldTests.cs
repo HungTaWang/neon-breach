@@ -101,6 +101,29 @@ public sealed class GameWorldTests
   }
 
   [Fact]
+  public void CorporateTrooperAndGunshipEmitMuzzleFlashEventsWhenFiring()
+  {
+    var trooper = new EnemyDrone(320f, 346f, 320f, 320f, EnemyKind.Trooper);
+    var gunship = new EnemyDrone(420f, 260f, 420f, 420f, EnemyKind.Gunship);
+    var world = new GameWorld(CreateFlatArena(trooper, gunship));
+
+    bool sawFireEvent = false;
+    for (int i = 0; i < 120; i++)
+    {
+      world.Step(GameConfig.FixedDeltaTime, Idle);
+      if (world.FrameEvents.Contains(GameEventType.EnemyFired))
+      {
+        sawFireEvent = true;
+        break;
+      }
+    }
+
+    Assert.True(sawFireEvent);
+    Assert.Equal(-1, trooper.Facing);
+    Assert.True(trooper.MuzzleFlashTimer > 0f || gunship.MuzzleFlashTimer > 0f);
+  }
+
+  [Fact]
   public void SaveStorePersistsBestClearTimeAndHandlesMissingFile()
   {
     var tempFile = Path.Combine(Path.GetTempPath(), $"neon_breach_test_{Guid.NewGuid():N}.json");
