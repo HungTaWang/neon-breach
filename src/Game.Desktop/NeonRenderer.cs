@@ -15,7 +15,6 @@ internal sealed class NeonRenderer : IDisposable
   private readonly Texture2D _facadeTex;
   private readonly Texture2D _rooftopTrimTex;
   private readonly Texture2D _magrailTex;
-  private readonly Texture2D _hologramAtlasTex;
   private readonly Texture2D _glowTex;
   private readonly Texture2D _flareTex;
   private readonly Texture2D _runnerTex;
@@ -26,12 +25,11 @@ internal sealed class NeonRenderer : IDisposable
   private readonly Texture2D _gunshipTex;
 
   private readonly Raylib_cs.Shader _bloomShader;
-  private readonly Raylib_cs.Shader _hologramShader;
   private readonly int _locResolution;
   private readonly int _locBreachAmount;
   private readonly int _locTimeSec;
 
-  private readonly CityBackdropRenderer _backdrop;
+  private readonly CityBackdropRenderer _backdrop = new();
   private readonly VfxRenderer _vfx;
 
   private readonly List<SceneLightZone> _lightZones = new(24);
@@ -48,7 +46,6 @@ internal sealed class NeonRenderer : IDisposable
     _facadeTex = LoadEmbeddedTexture("facade_curtainwall.png");
     _rooftopTrimTex = LoadEmbeddedTexture("rooftop_trim.png");
     _magrailTex = LoadEmbeddedTexture("magrail_deck.png");
-    _hologramAtlasTex = LoadEmbeddedTexture("hologram_billboards.png");
     _glowTex = LoadEmbeddedTexture("vfx_glow.png");
     _flareTex = LoadEmbeddedTexture("vfx_flare.png");
     _runnerTex = LoadEmbeddedTexture("runner_cyberpunk.png");
@@ -63,8 +60,6 @@ internal sealed class NeonRenderer : IDisposable
     _locBreachAmount = Raylib.GetShaderLocation(_bloomShader, "breachAmount");
     _locTimeSec = Raylib.GetShaderLocation(_bloomShader, "timeSec");
 
-    _hologramShader = Raylib.LoadShaderFromMemory(null, LoadEmbeddedText("hologram.fs"));
-    _backdrop = new CityBackdropRenderer(_hologramShader);
     _vfx = new VfxRenderer(LoadEmbeddedText("afterimage.fs"), _glowTex, _flareTex);
 
     EnsureRenderTarget(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
@@ -99,8 +94,8 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.BeginTextureMode(_sceneTarget);
     Raylib.ClearBackground(new Color(5, 10, 18, 255));
 
-    // L0-L2: Megacity panorama, sweeping searchlights, atmospheric towers, scanline holograms, hover traffic
-    _backdrop.Draw(_backdropTex, _hologramAtlasTex, _glowTex, _hologramShader, camX, camY, screenW, screenH, _clock, world.Player.BreachActive);
+    // L0-L2: Matching megacity panorama, volumetric searchlights, distant hover traffic
+    _backdrop.Draw(_backdropTex, _glowTex, camX, camY, screenW, screenH, _clock, world.Player.BreachActive);
 
     var camera = new Camera2D
     {
@@ -274,12 +269,20 @@ internal sealed class NeonRenderer : IDisposable
       Raylib.DrawText($"BEST {best:F2}s ({save.BestRank})", w - 210, 24, 15, RenderPalette.CyberGold);
     }
 
+    // Bottom-left sleek chamfered sci-fi keybind bar matching concept mockup
+    const int barX = 12;
+    const int barW = 795;
+    int barY = h - 38;
+    const int barH = 26;
+    Raylib.DrawRectangle(barX, barY, barW, barH, new Color(10, 18, 28, 220));
+    Raylib.DrawRectangleLines(barX, barY, barW, barH, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f));
+    Raylib.DrawRectangle(barX, barY, 4, barH, RenderPalette.CryoCyan);
     Raylib.DrawText(
         "A/D Move  |  Space Jump/Double/Wall  |  Shift Dash  |  J/LMB Slash & Parry  |  E/RMB Breach Time  |  1/2 Hack  |  F11 Fullscreen  |  R Restart",
-        22,
-        h - 28,
-        14,
-        new Color(188, 208, 228, 215));
+        barX + 14,
+        barY + 6,
+        13,
+        new Color(205, 224, 238, 235));
 
     if (world.Status != RunStatus.Playing)
     {
@@ -344,12 +347,10 @@ internal sealed class NeonRenderer : IDisposable
     if (_targetW > 0) Raylib.UnloadRenderTexture(_sceneTarget);
     _vfx.Dispose();
     Raylib.UnloadShader(_bloomShader);
-    Raylib.UnloadShader(_hologramShader);
     Raylib.UnloadTexture(_backdropTex);
     Raylib.UnloadTexture(_facadeTex);
     Raylib.UnloadTexture(_rooftopTrimTex);
     Raylib.UnloadTexture(_magrailTex);
-    Raylib.UnloadTexture(_hologramAtlasTex);
     Raylib.UnloadTexture(_glowTex);
     Raylib.UnloadTexture(_flareTex);
     Raylib.UnloadTexture(_runnerTex);

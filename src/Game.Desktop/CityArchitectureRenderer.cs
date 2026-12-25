@@ -4,13 +4,10 @@ using Raylib_cs;
 
 namespace Game.Desktop;
 
-/// <summary>Renders weathered skyscrapers with varied UV mapping, low-life rooftop props, flickering neon signs, and clipped puddle reflections.</summary>
+/// <summary>Renders brutalist concrete-and-truss foreground skyscrapers, exterior pipes, fire escapes, rooftop gantries, and wet reflections.</summary>
 internal static class CityArchitectureRenderer
 {
-  private static readonly string[] TowerLabels = ["HELIOS CORP", "APEX // SEC-01", "K-DYNAMICS", "NEXUS TOWER", "ORBITAL BAY"];
-  private static readonly Color[] TowerAccents = [RenderPalette.NeonHotPink, RenderPalette.WarningOrange, RenderPalette.CyberGold, RenderPalette.CryoCyan, RenderPalette.NeonHotPink];
-
-  /// <summary>Layer L4 + L5: Skyscrapers (varied facade UVs) and walkable Cyan-trimmed rooftops & mag-rails.</summary>
+  /// <summary>Layer L4 + L5: Brutalist skyscrapers (varied UVs) and subtle rain-slick platform guides.</summary>
   public static void DrawPlatformsAndFacades(
       GameWorld world,
       float clock,
@@ -43,7 +40,7 @@ internal static class CityArchitectureRenderer
     }
   }
 
-  /// <summary>Layer L6: Low-life background rooftop props (no collision, dark low-contrast silhouettes) rendered after decks and before actors.</summary>
+  /// <summary>Layer L6: Gritty industrial rooftop & exterior wall details (fire escapes, AC boxes, gantries, alley bridges, pipes).</summary>
   public static void DrawLowLifeRooftopProps(
       GameWorld world,
       float clock,
@@ -52,6 +49,9 @@ internal static class CityArchitectureRenderer
   {
     var antennaTips = new List<Vector2>(8);
 
+    // 1. Inter-building overhead steel catwalks & angled diagonal alley bridges between neighboring rooftops
+    DrawAlleyBridgesBetweenBuildings(world.Platforms);
+
     foreach (var p in world.Platforms)
     {
       if (p.Kind == PlatformKind.MagRail) continue;
@@ -59,40 +59,49 @@ internal static class CityArchitectureRenderer
       bool isWallPenthouse = p.Width < 90f && p.Height > p.Width;
       if (isWallPenthouse)
       {
-        // Exposed vertical conduit pipe & red lightning rod atop comms shaft
         float rodX = p.X + (p.Width * 0.5f);
         DrawAntennaMast(rodX, p.Y, 44f, clock, p.X, glowTex);
         antennaTips.Add(new Vector2(rodX, p.Y - 44f));
         continue;
       }
 
-      // 1. Rusted chain-link & barbed-wire security fence silhouette along rooftop back edge
-      DrawRustedBarbedFence(p.X + 14f, p.Y, p.Width - 28f);
+      // 2. Thin dark steel rooftop safety railing behind characters
+      DrawRustedGuardRail(p.X + 12f, p.Y, p.Width - 24f);
 
       if (p.Width >= 260f)
       {
-        // 2. Multi-fan industrial AC condenser unit + rusted steam exhaust pipe
-        float acX = p.X + 36f;
-        DrawAcUnitSilhouette(acX, p.Y, clock);
+        // 3. Rooftop industrial condenser box, exhaust stack & satellite comms dish
+        float acX = p.X + 34f;
+        DrawRooftopAcUnit(acX, p.Y, clock);
 
-        float ventX = acX + 64f;
-        float ventTopY = p.Y - 34f;
-        DrawExhaustSteamPipe(ventX, p.Y, 34f);
-        steamVents.Add(new Vector2(ventX, ventTopY));
+        float ventX = acX + 62f;
+        DrawExhaustSteamPipe(ventX, p.Y, 32f);
+        steamVents.Add(new Vector2(ventX, p.Y - 32f));
 
-        // 3. Exposed dark steel vertical pipe bundle down left facade corner
-        DrawSideConduitBundle(p.X + 6f, p.Y + 26f, 220f);
+        if (((int)p.X % 2) == 0)
+        {
+          DrawRadarDishSilhouette(p.X + 132f, p.Y);
+        }
 
-        // 4. Red-blinking lightning rod / communications mast
+        // 4. Overhead steel rooftop gantry portal frame on prominent mid-rooftop towers
+        if (p.Width >= 360f)
+        {
+          DrawRooftopGantryFrame(p.X + (p.Width * 0.5f) - 48f, p.Y, 96f, 68f, clock);
+        }
+
+        // 5. Wall-mounted exterior details matching concept art: AC condenser boxes, curved pipe conduits, balconies & vertical ladder
+        DrawWallIndustrialDetails(p, clock);
+
+        // 6. Subtle blinking aviation strobe atop communications mast
         float mastX = p.X + p.Width - 34f;
-        float mastH = 66f + (((int)p.X % 3) * 14f);
+        float mastH = 62f + (((int)p.X % 3) * 14f);
         DrawAntennaMast(mastX, p.Y, mastH, clock, p.X, glowTex);
         antennaTips.Add(new Vector2(mastX, p.Y - mastH + 14f));
       }
     }
 
-    // 5. Overhead sagging catenary cables connecting rooftop masts across alleys
-    Color wireColor = new(11, 16, 24, 215);
+    // 7. Sagging overhead steel cables between rooftop masts
+    Color wireColor = new(13, 17, 22, 215);
     for (int i = 1; i < antennaTips.Count; i++)
     {
       Vector2 a = antennaTips[i - 1];
@@ -100,12 +109,12 @@ internal static class CityArchitectureRenderer
       float span = b.X - a.X;
       if (span is < 60f or > 760f) continue;
 
-      Vector2 mid = new((a.X + b.X) * 0.5f, MathF.Max(a.Y, b.Y) + 38f + (MathF.Sin(clock * 1.4f + i) * 2.2f));
-      Raylib.DrawSplineSegmentBezierQuadratic(a, mid, b, 1.5f, wireColor);
+      Vector2 mid = new((a.X + b.X) * 0.5f, MathF.Max(a.Y, b.Y) + 36f + (MathF.Sin(clock * 1.3f + i) * 2.0f));
+      Raylib.DrawSplineSegmentBezierQuadratic(a, mid, b, 1.4f, wireColor);
     }
   }
 
-  /// <summary>Layer L6.5: Clipped vertically flipped rooftop puddle reflections (height-attenuated, never overhanging cliff edges).</summary>
+  /// <summary>Layer L6.5: Clipped vertically flipped rooftop puddle reflections (height-attenuated, clamped to rooftop width).</summary>
   public static void DrawWetRooftopReflections(
       GameWorld world,
       float clock,
@@ -126,26 +135,24 @@ internal static class CityArchitectureRenderer
       float clipLeft = p.X + 6f;
       float clipRight = p.X + p.Width - 6f;
 
-      // Subtle shimmering puddle reflection bands from overhead cyan edge & corporate signage
+      // Subtle cool damp specular sheen on wet rooftop concrete
       Raylib.BeginBlendMode(BlendMode.Additive);
-      for (float rx = clipLeft + 34f; rx < clipRight - 34f; rx += 140f)
+      for (float rx = clipLeft + 44f; rx < clipRight - 44f; rx += 155f)
       {
-        float ripple = 0.65f + (0.35f * MathF.Sin((clock * 3.8f) + (rx * 0.05f)));
-        Color pColor = ((int)(rx / 140f) % 3 == 0) ? RenderPalette.NeonHotPink : RenderPalette.CryoCyan;
-        RenderPalette.DrawOpticalFlare(flareTex, new Vector2(rx, p.Y + 4f), 64f, 6f, 0f, RenderPalette.WithAlpha(pColor, 0.16f * ripple));
+        float ripple = 0.72f + (0.28f * MathF.Sin((clock * 3.4f) + (rx * 0.05f)));
+        RenderPalette.DrawOpticalFlare(flareTex, new Vector2(rx, p.Y + 3f), 64f, 5f, 0f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.12f * ripple));
       }
       Raylib.EndBlendMode();
 
-      // Vertically flipped player reflection clipped strictly inside rooftop width [clipLeft, clipRight]
       float heightAboveDeck = p.Y - pl.Bounds.Bottom;
       if (heightAboveDeck < -10f || heightAboveDeck > 92f) continue;
       if (playerBox.X + playerBox.Width <= clipLeft || playerBox.X >= clipRight) continue;
 
       float heightFade = MathF.Pow(Math.Clamp(1f - (MathF.Max(0f, heightAboveDeck) / 92f), 0f, 1f), 2.2f);
-      float reflAlpha = 0.22f * heightFade;
+      float reflAlpha = 0.20f * heightFade;
       if (reflAlpha <= 0.01f) continue;
 
-      float reflH = playerBox.Height * 0.60f;
+      float reflH = playerBox.Height * 0.58f;
       float reflY = p.Y + 3f + (MathF.Max(0f, heightAboveDeck) * 0.30f);
 
       float drawLeft = MathF.Max(playerBox.X, clipLeft);
@@ -160,20 +167,19 @@ internal static class CityArchitectureRenderer
       float srcX = (anim.FrameIndex * fullCellW) + ((pl.Facing > 0 ? uvStartRatio : (1f - uvStartRatio - uvSpanRatio)) * fullCellW);
       float srcW = (pl.Facing > 0 ? 1f : -1f) * uvSpanRatio * fullCellW;
 
-      // Negative height flips vertically (boots near p.Y, hood hanging down into puddle)
       var src = new Rectangle(srcX, 0f, srcW, -playerTex.Height);
       var dst = new Rectangle(drawLeft, reflY, drawW, reflH);
 
-      Color reflTint = RenderPalette.WithAlpha(new Color(145, 228, 240, 255), reflAlpha);
+      Color reflTint = RenderPalette.WithAlpha(new Color(140, 210, 224, 255), reflAlpha);
       Raylib.DrawTexturePro(playerTex, src, dst, Vector2.Zero, 0f, reflTint);
 
       Raylib.BeginBlendMode(BlendMode.Additive);
-      RenderPalette.DrawOpticalGlow(glowTex, new Vector2((drawLeft + drawRight) * 0.5f, p.Y + 5f), 24f * heightFade, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.14f * heightFade));
+      RenderPalette.DrawOpticalGlow(glowTex, new Vector2((drawLeft + drawRight) * 0.5f, p.Y + 4f), 22f * heightFade, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.12f * heightFade));
       Raylib.EndBlendMode();
     }
   }
 
-  /// <summary>Layer L7: Neon-bordered corporate signs and flush facade EMP nodes with occasional electrical glitch/flicker.</summary>
+  /// <summary>Layer L7: Grounded steel industrial breaker nodes for EMP quickhacks (no loud neon signboard boxes cluttering buildings).</summary>
   public static void DrawCorporateSignageAndNodes(
       GameWorld world,
       float clock,
@@ -181,57 +187,15 @@ internal static class CityArchitectureRenderer
       Texture2D flareTex,
       List<SceneLightZone> lightZones)
   {
-    foreach (var p in world.Platforms)
-    {
-      if (p.Kind == PlatformKind.MagRail || p.Width < 280f) continue;
-
-      int idx = Math.Abs((int)(p.X / 150f)) % TowerLabels.Length;
-      string label = TowerLabels[idx];
-      Color accent = TowerAccents[idx];
-
-      // Occasional crisp signal flicker + 2px horizontal glitch offset
-      float flickerWave = MathF.Sin((clock * 13.7f) + p.X) * MathF.Sin((clock * 31.3f) + p.Y);
-      bool isGlitch = flickerWave > 0.86f;
-      float alphaScale = isGlitch ? 0.45f : 0.92f;
-      float glitchOffsetX = isGlitch ? (MathF.Sin(clock * 90f) * 2.5f) : 0f;
-
-      float plateX = p.X + 26f + glitchOffsetX;
-      float plateY = p.Y + 30f;
-      float plateW = 148f;
-      float plateH = 22f;
-
-      Raylib.DrawRectangle((int)plateX, (int)plateY, (int)plateW, (int)plateH, new Color(8, 12, 20, 240));
-      Raylib.DrawRectangleLines((int)plateX, (int)plateY, (int)plateW, (int)plateH, RenderPalette.WithAlpha(accent, 0.88f * alphaScale));
-      Raylib.DrawRectangle((int)plateX, (int)plateY, 4, (int)plateH, RenderPalette.WithAlpha(accent, alphaScale));
-
-      Raylib.BeginBlendMode(BlendMode.Additive);
-      RenderPalette.DrawOpticalGlow(glowTex, new Vector2(plateX + (plateW * 0.5f), plateY + (plateH * 0.5f)), 44f, RenderPalette.WithAlpha(accent, 0.14f * alphaScale));
-      Raylib.EndBlendMode();
-
-      Raylib.DrawText(label, (int)plateX + 12, (int)plateY + 5, 12, RenderPalette.WithAlpha(RenderPalette.IceWhite, alphaScale));
-
-      // Vertical warm neon strip anchored to skyscraper side pilaster
-      float sideX = p.X + p.Width - 22f;
-      float sideY = p.Y + 72f;
-      float sideH = 128f;
-      Color sideNeon = TowerAccents[(idx + 1) % TowerAccents.Length];
-      Raylib.DrawRectangle((int)sideX, (int)sideY, 5, (int)sideH, RenderPalette.WithAlpha(sideNeon, 0.85f * alphaScale));
-      Raylib.BeginBlendMode(BlendMode.Additive);
-      RenderPalette.DrawOpticalFlare(flareTex, new Vector2(sideX + 2.5f, sideY + (sideH * 0.5f)), sideH, 16f, 90f, RenderPalette.WithAlpha(sideNeon, 0.34f * alphaScale));
-      Raylib.EndBlendMode();
-
-      lightZones.Add(new SceneLightZone(sideX, sideY + (sideH * 0.4f), 145f, sideNeon));
-      lightZones.Add(new SceneLightZone(plateX + (plateW * 0.5f), plateY, 130f, accent));
-    }
-
-    // Interactive flush EMP transformer wall junctions
     foreach (var sign in world.Signs)
     {
       var r = sign.Bounds;
       var accent = RenderPalette.ParseHex(sign.AccentHex);
 
-      Raylib.DrawRectangle((int)r.X - 4, (int)r.Y - 3, (int)r.Width + 8, (int)r.Height + 6, new Color(11, 16, 26, 245));
-      Raylib.DrawRectangleLines((int)r.X - 4, (int)r.Y - 3, (int)r.Width + 8, (int)r.Height + 6, new Color(46, 62, 82, 215));
+      // Industrial steel junction cabinet mounted flush onto concrete wall
+      Raylib.DrawRectangle((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, new Color(22, 27, 34, 248));
+      Raylib.DrawRectangleLines((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, new Color(46, 54, 66, 220));
+      Raylib.DrawRectangle((int)r.X + 4, (int)r.Y + 4, 4, (int)r.Height - 8, new Color(14, 18, 24, 255));
 
       if (sign.Overloaded)
       {
@@ -239,21 +203,15 @@ internal static class CityArchitectureRenderer
         continue;
       }
 
-      float pulse = 0.78f + (0.22f * MathF.Sin((clock * 5.2f) + r.X));
-      bool glitch = MathF.Sin((clock * 23f) + r.Y) > 0.94f;
-      float gShift = glitch ? 2f : 0f;
-      float fade = glitch ? 0.50f : pulse;
-
-      Raylib.DrawRectangle((int)(r.X + gShift), (int)r.Y, (int)r.Width, (int)r.Height, new Color(9, 13, 21, 248));
-      Raylib.DrawRectangleLines((int)(r.X + gShift), (int)r.Y, (int)r.Width, (int)r.Height, RenderPalette.WithAlpha(accent, 0.88f * fade));
-      Raylib.DrawRectangle((int)(r.X + gShift), (int)r.Y, 4, (int)r.Height, RenderPalette.WithAlpha(accent, fade));
-
+      // Subtle industrial pilot LED (only brightens prominently when Breach targeting highlights it)
+      float pulse = 0.65f + (0.35f * MathF.Sin((clock * 4.0f) + r.X));
       Raylib.BeginBlendMode(BlendMode.Additive);
-      RenderPalette.DrawOpticalGlow(glowTex, new Vector2(r.CenterX, r.CenterY), 24f, RenderPalette.WithAlpha(accent, 0.24f * fade));
+      RenderPalette.DrawOpticalGlow(glowTex, new Vector2(r.X + 14f, r.CenterY), 9f, RenderPalette.WithAlpha(accent, 0.35f * pulse));
       Raylib.EndBlendMode();
+      Raylib.DrawCircleV(new Vector2(r.X + 14f, r.CenterY), 2.5f, RenderPalette.WithAlpha(accent, 0.85f));
+      Raylib.DrawText(sign.Label, (int)r.X + 24, (int)r.Y + 11, 11, new Color(152, 168, 184, 210));
 
-      Raylib.DrawText(sign.Label, (int)(r.X + 16 + gShift), (int)r.Y + 10, 13, RenderPalette.WithAlpha(RenderPalette.IceWhite, fade));
-      lightZones.Add(new SceneLightZone(r.CenterX, r.CenterY, 120f, accent));
+      lightZones.Add(new SceneLightZone(r.CenterX, r.CenterY, 95f, accent));
     }
   }
 
@@ -268,31 +226,30 @@ internal static class CityArchitectureRenderer
     if (isWallPenthouse)
     {
       DrawVariedCurtainWall(facadeTex, p.X, p.Y + 10f, p.Width, p.Height - 10f, p.X, p.Y);
-      Raylib.DrawRectangle((int)p.X, (int)p.Y, (int)p.Width, 10, new Color(24, 34, 48, 255));
-      Raylib.DrawRectangle((int)p.X - 2, (int)p.Y, (int)p.Width + 4, 3, RenderPalette.CryoCyan);
+      Raylib.DrawRectangle((int)p.X, (int)p.Y, (int)p.Width, 10, new Color(34, 40, 48, 255));
+      Raylib.DrawRectangle((int)p.X - 2, (int)p.Y, (int)p.Width + 4, 2, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f));
       return;
     }
 
     float visualHeight = MathF.Max(p.Height, 580f);
 
-    // Per-building deterministic UV offset & horizontal mirror so broken/lit windows never repeat uniformly
-    DrawVariedCurtainWall(facadeTex, p.X, p.Y + 52f, p.Width, visualHeight - 52f, p.X, p.Y);
-    DrawHorizontalTiledTexture(rooftopTrimTex, p.X, p.Y, p.Width, 74f);
+    DrawVariedCurtainWall(facadeTex, p.X, p.Y + 42f, p.Width, visualHeight - 42f, p.X, p.Y);
+    DrawHorizontalTiledTexture(rooftopTrimTex, p.X, p.Y, p.Width, 68f);
 
-    // Side structural concrete pilasters
-    Raylib.DrawRectangle((int)p.X, (int)p.Y, 6, (int)visualHeight, new Color(22, 30, 44, 240));
-    Raylib.DrawLine((int)p.X, (int)p.Y, (int)p.X, (int)(p.Y + visualHeight), new Color(110, 165, 196, 115));
-    Raylib.DrawRectangle((int)(p.X + p.Width - 7f), (int)p.Y, 7, (int)visualHeight, new Color(7, 11, 18, 245));
+    // Brutalist precast concrete corner pilasters
+    Raylib.DrawRectangle((int)p.X, (int)p.Y, 7, (int)visualHeight, new Color(32, 37, 44, 248));
+    Raylib.DrawLine((int)p.X, (int)p.Y, (int)p.X, (int)(p.Y + visualHeight), new Color(82, 98, 112, 110));
+    Raylib.DrawRectangle((int)(p.X + p.Width - 8f), (int)p.Y, 8, (int)visualHeight, new Color(14, 17, 22, 248));
 
-    // Crisp Cyan (#00F5D4) top guidance glints along playable rooftop surface
+    // Restrained damp cyan specular glints along rooftop lip for clean playable ledge readability
     Raylib.BeginBlendMode(BlendMode.Additive);
-    for (float x = p.X + 64f; x < p.X + p.Width - 64f; x += 170f)
+    for (float x = p.X + 64f; x < p.X + p.Width - 64f; x += 180f)
     {
-      RenderPalette.DrawOpticalFlare(flareTex, new Vector2(x, p.Y + 1f), 115f, 7f, 0f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.48f));
+      RenderPalette.DrawOpticalFlare(flareTex, new Vector2(x, p.Y + 1f), 96f, 5f, 0f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.30f));
     }
     Raylib.EndBlendMode();
 
-    lightZones.Add(new SceneLightZone(p.X + (p.Width * 0.5f), p.Y, MathF.Min(210f, p.Width * 0.6f), RenderPalette.CryoCyan));
+    lightZones.Add(new SceneLightZone(p.X + (p.Width * 0.5f), p.Y, MathF.Min(195f, p.Width * 0.55f), RenderPalette.CryoCyan));
   }
 
   private static void DrawVariedCurtainWall(Texture2D tex, float x, float y, float width, float height, float seedX, float seedY)
@@ -300,11 +257,10 @@ internal static class CityArchitectureRenderer
     int tileW = tex.Width;
     int tileH = tex.Height;
 
-    // Anti-tiling offset & horizontal mirror per building
     int hash = Math.Abs(((int)seedX * 73856093) ^ ((int)seedY * 19349663));
-    float uvOffsetX = (hash % 7) * 64f;
-    float uvOffsetY = ((hash >> 3) % 5) * 64f;
-    bool flipX = ((hash >> 6) & 1) == 1;
+    float uvOffsetX = (hash % 4) * 128f;
+    float uvOffsetY = ((hash >> 2) % 6) * 64f;
+    bool flipX = ((hash >> 5) & 1) == 1;
 
     for (float dy = 0f; dy < height;)
     {
@@ -340,6 +296,119 @@ internal static class CityArchitectureRenderer
     }
   }
 
+  private static void DrawAlleyBridgesBetweenBuildings(IReadOnlyList<Platform> platforms)
+  {
+    // Draw horizontal background steel truss catwalks & angled ramps connecting neighboring skyscrapers
+    Color steelDark = new(20, 24, 30, 242);
+    Color steelMid = new(36, 42, 50, 240);
+
+    for (int i = 0; i < platforms.Count - 1; i++)
+    {
+      var a = platforms[i];
+      var b = platforms[i + 1];
+      if (a.Kind != PlatformKind.Rooftop || b.Kind != PlatformKind.Rooftop) continue;
+      if (a.Width < 90f || b.Width < 90f) continue;
+
+      float gap = b.X - (a.X + a.Width);
+      if (gap is < 24f or > 200f) continue;
+
+      float x0 = a.X + a.Width - 4f;
+      float x1 = b.X + 4f;
+
+      // Angled steel walkway girder near rooftop level
+      float y0 = a.Y + 6f;
+      float y1 = b.Y + 6f;
+      Raylib.DrawLineEx(new Vector2(x0, y0), new Vector2(x1, y1), 5f, steelMid);
+      Raylib.DrawLineEx(new Vector2(x0, y0 - 12f), new Vector2(x1, y1 - 12f), 1.6f, steelDark);
+
+      // Lower horizontal steel utility pipe bridge spanning deep between skyscraper facades
+      for (float bridgeY = MathF.Max(a.Y, b.Y) + 92f; bridgeY < 660f; bridgeY += 126f)
+      {
+        Raylib.DrawRectangle((int)x0, (int)bridgeY, (int)(x1 - x0), 12, steelDark);
+        Raylib.DrawRectangle((int)x0, (int)bridgeY, (int)(x1 - x0), 2, steelMid);
+        for (float bx = x0 + 6f; bx + 14f < x1; bx += 16f)
+        {
+          Raylib.DrawLineEx(new Vector2(bx, bridgeY + 2f), new Vector2(bx + 12f, bridgeY + 11f), 1.6f, steelMid);
+        }
+      }
+    }
+  }
+
+  private static void DrawWallIndustrialDetails(Platform p, float clock)
+  {
+    Color iron = new(24, 29, 36, 245);
+    Color pipeSteel = new(18, 22, 28, 248);
+
+    // 1. Exterior vertical steel ladder & stacked fire-escape balconies along right side of tower
+    if (p.Width >= 320f)
+    {
+      float ladX = p.X + p.Width - 42f;
+      float ladTop = p.Y + 22f;
+      float ladBottom = p.Y + 340f;
+      Raylib.DrawLineEx(new Vector2(ladX, ladTop), new Vector2(ladX, ladBottom), 2.0f, iron);
+      Raylib.DrawLineEx(new Vector2(ladX + 10f, ladTop), new Vector2(ladX + 10f, ladBottom), 2.0f, iron);
+      for (float ry = ladTop + 8f; ry < ladBottom; ry += 14f)
+      {
+        Raylib.DrawLine((int)ladX, (int)ry, (int)ladX + 10, (int)ry, iron);
+      }
+
+      // Cantilevered steel balconies protruding along right wall edge (matching concept Building 3)
+      for (float by = p.Y + 86f; by < p.Y + 320f; by += 64f)
+      {
+        Raylib.DrawRectangle((int)(p.X + p.Width - 22f), (int)by, 44, 5, iron);
+        Raylib.DrawRectangleLines((int)(p.X + p.Width - 22f), (int)by - 14, 44, 14, new Color(36, 43, 52, 235));
+      }
+    }
+
+    // 2. Curved industrial pipe cluster & wall-bolted AC units mounted on facade concrete spandrels
+    float pipeX = p.X + 26f;
+    Raylib.DrawLineEx(new Vector2(pipeX, p.Y + 54f), new Vector2(pipeX, p.Y + 240f), 4.0f, pipeSteel);
+    Raylib.DrawLineEx(new Vector2(pipeX + 7f, p.Y + 62f), new Vector2(pipeX + 7f, p.Y + 220f), 2.8f, pipeSteel);
+    Raylib.DrawLineEx(new Vector2(pipeX, p.Y + 148f), new Vector2(pipeX + 46f, p.Y + 148f), 3.4f, pipeSteel);
+
+    for (int i = 0; i < 2; i++)
+    {
+      float acX = p.X + 54f + (i * 112f);
+      float acY = p.Y + 96f + (i * 64f);
+      if (acX + 48f > p.X + p.Width - 40f) break;
+      DrawAcBox(acX, acY, 44, 24, clock + i);
+    }
+  }
+
+  private static void DrawRooftopGantryFrame(float x, float deckY, float width, float height, float clock)
+  {
+    Color beam = new(22, 27, 34, 245);
+    Color flange = new(38, 46, 56, 235);
+    float topY = deckY - height;
+
+    // Twin structural legs with diagonal gusset braces
+    Raylib.DrawRectangle((int)x + 6, (int)topY, 6, (int)height, beam);
+    Raylib.DrawRectangle((int)(x + width - 12f), (int)topY, 6, (int)height, beam);
+    Raylib.DrawLineEx(new Vector2(x + 9f, deckY - 18f), new Vector2(x + 28f, topY + 10f), 2.2f, beam);
+    Raylib.DrawLineEx(new Vector2(x + width - 9f, deckY - 18f), new Vector2(x + width - 28f, topY + 10f), 2.2f, beam);
+
+    // Overhead bridge crane beam
+    Raylib.DrawRectangle((int)x - 10, (int)topY, (int)width + 20, 9, beam);
+    Raylib.DrawRectangle((int)x - 10, (int)topY, (int)width + 20, 2, flange);
+
+    // Hanging industrial power cables swaying lightly under gantry crossbeam
+    float sway = MathF.Sin(clock * 1.6f) * 2.5f;
+    Raylib.DrawSplineSegmentBezierQuadratic(
+        new Vector2(x + 14f, topY + 9f),
+        new Vector2(x + (width * 0.5f) + sway, topY + 34f),
+        new Vector2(x + width - 14f, topY + 9f),
+        1.5f,
+        new Color(14, 18, 24, 230));
+  }
+
+  private static void DrawRadarDishSilhouette(float x, float deckY)
+  {
+    Color dishSteel = new(24, 30, 38, 240);
+    Raylib.DrawLineEx(new Vector2(x, deckY), new Vector2(x, deckY - 18f), 2.5f, dishSteel);
+    Raylib.DrawCircleSector(new Vector2(x + 4f, deckY - 24f), 14f, 115f, 245f, 10, dishSteel);
+    Raylib.DrawLineEx(new Vector2(x + 4f, deckY - 24f), new Vector2(x - 6f, deckY - 30f), 1.5f, new Color(40, 48, 60, 240));
+  }
+
   private static void DrawMagRailPlatform(
       Platform p,
       float clock,
@@ -350,21 +419,26 @@ internal static class CityArchitectureRenderer
   {
     DrawHorizontalTiledTexture(magrailTex, p.X, p.Y, p.Width, p.Height);
 
-    Raylib.BeginBlendMode(BlendMode.Additive);
-    // Crisp Cyan (#00F5D4) top playable rail guide line
-    RenderPalette.DrawOpticalFlare(flareTex, new Vector2(p.X + (p.Width * 0.5f), p.Y + 1f), p.Width, 6f, 0f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.55f));
+    // Structural underside diagonal bracket struts anchoring bridge ends
+    Color steel = new(22, 27, 34, 245);
+    Raylib.DrawLineEx(new Vector2(p.X + 4f, p.Y + p.Height), new Vector2(p.X + 38f, p.Y + p.Height + 36f), 3.0f, steel);
+    Raylib.DrawLineEx(new Vector2(p.X + p.Width - 4f, p.Y + p.Height), new Vector2(p.X + p.Width - 38f, p.Y + p.Height + 36f), 3.0f, steel);
 
-    for (float px = p.X + 42f; px < p.X + p.Width - 28f; px += 98f)
+    Raylib.BeginBlendMode(BlendMode.Additive);
+
+    // Subtle cool sapphire-cyan underside LED points (matching right bridge in reference)
+    for (float px = p.X + 42f; px < p.X + p.Width - 28f; px += 92f)
     {
-      RenderPalette.DrawOpticalGlow(glowTex, new Vector2(px, p.Y + p.Height + 2f), 17f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.36f));
+      RenderPalette.DrawOpticalGlow(glowTex, new Vector2(px, p.Y + p.Height + 2f), 14f, RenderPalette.WithAlpha(RenderPalette.SapphireBlue, 0.45f));
+      RenderPalette.DrawOpticalGlow(glowTex, new Vector2(px, p.Y + p.Height + 1f), 4f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.72f));
     }
 
     float pulseSpan = Math.Max(40f, p.Width - 24f);
-    float pulseX = p.X + 12f + ((clock * 240f) % pulseSpan);
-    RenderPalette.DrawOpticalFlare(flareTex, new Vector2(pulseX, p.Y + 2f), 74f, 8f, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.80f));
+    float pulseX = p.X + 12f + ((clock * 210f) % pulseSpan);
+    RenderPalette.DrawOpticalFlare(flareTex, new Vector2(pulseX, p.Y + 1f), 64f, 5f, 0f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.45f));
     Raylib.EndBlendMode();
 
-    lightZones.Add(new SceneLightZone(p.X + (p.Width * 0.5f), p.Y, 165f, RenderPalette.CryoCyan));
+    lightZones.Add(new SceneLightZone(p.X + (p.Width * 0.5f), p.Y, 155f, RenderPalette.SapphireBlue));
   }
 
   private static void DrawExtractionBeacon(Platform p, float clock, Texture2D glowTex, Texture2D flareTex)
@@ -375,102 +449,86 @@ internal static class CityArchitectureRenderer
 
     Raylib.BeginBlendMode(BlendMode.Additive);
     RenderPalette.DrawSoftQuad(
-        new Vector2(padCenterX - 58f, padTopY),
-        new Vector2(padCenterX + 58f, padTopY),
-        new Vector2(padCenterX + 86f, padTopY - 260f),
-        new Vector2(padCenterX - 86f, padTopY - 260f),
-        RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.085f * pulse));
+        new Vector2(padCenterX - 52f, padTopY),
+        new Vector2(padCenterX + 52f, padTopY),
+        new Vector2(padCenterX + 78f, padTopY - 250f),
+        new Vector2(padCenterX - 78f, padTopY - 250f),
+        RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.075f * pulse));
 
-    RenderPalette.DrawOpticalFlare(flareTex, new Vector2(padCenterX, padTopY + 1f), 195f, 10f, 0f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.78f * pulse));
+    RenderPalette.DrawOpticalFlare(flareTex, new Vector2(padCenterX, padTopY + 1f), 185f, 8f, 0f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.65f * pulse));
     Raylib.EndBlendMode();
 
     foreach (float side in (ReadOnlySpan<float>)[-76f, 76f])
     {
       float px = padCenterX + side;
-      Raylib.DrawRectangle((int)px - 3, (int)padTopY - 36, 6, 36, new Color(22, 32, 46, 255));
+      Raylib.DrawRectangle((int)px - 3, (int)padTopY - 36, 6, 36, new Color(22, 30, 40, 255));
       Raylib.BeginBlendMode(BlendMode.Additive);
-      RenderPalette.DrawOpticalGlow(glowTex, new Vector2(px, padTopY - 38f), 11f, RenderPalette.WithAlpha(RenderPalette.CyberGold, 0.78f * pulse));
+      RenderPalette.DrawOpticalGlow(glowTex, new Vector2(px, padTopY - 38f), 10f, RenderPalette.WithAlpha(RenderPalette.CyberGold, 0.72f * pulse));
       Raylib.EndBlendMode();
     }
 
-    Raylib.DrawText("EXTRACTION ZONE // HELIPAD", (int)padCenterX - 96, (int)padTopY - 28, 13, new Color(220, 244, 252, 235));
+    Raylib.DrawText("EXTRACTION ZONE // HELIPAD", (int)padCenterX - 96, (int)padTopY - 28, 13, new Color(210, 232, 242, 225));
   }
 
-  private static void DrawRustedBarbedFence(float startX, float deckY, float width)
+  private static void DrawRustedGuardRail(float startX, float deckY, float width)
   {
     if (width < 48f) return;
 
-    Color steel = new(24, 30, 38, 220);
-    Color rustWire = new(46, 34, 28, 200);
-    float fenceTopY = deckY - 24f;
-    float midRailY = deckY - 12f;
+    Color steel = new(28, 34, 42, 225);
+    float fenceTopY = deckY - 19f;
+    float midRailY = deckY - 10f;
 
     Raylib.DrawLineEx(new Vector2(startX, fenceTopY), new Vector2(startX + width, fenceTopY), 1.4f, steel);
-    Raylib.DrawLineEx(new Vector2(startX, midRailY), new Vector2(startX + width, midRailY), 1.2f, steel);
-    // Rusted barbed top strand
-    Raylib.DrawLineEx(new Vector2(startX, fenceTopY - 4f), new Vector2(startX + width, fenceTopY - 4f), 1.0f, rustWire);
+    Raylib.DrawLineEx(new Vector2(startX, midRailY), new Vector2(startX + width, midRailY), 1.1f, steel);
 
     for (float x = startX; x <= startX + width; x += 36f)
     {
-      Raylib.DrawLineEx(new Vector2(x, fenceTopY - 5f), new Vector2(x, deckY), 1.6f, steel);
-      if (x + 18f <= startX + width)
-      {
-        // Subtle chain-link diagonal mesh & barbed X knot
-        Raylib.DrawLine((int)x + 6, (int)fenceTopY, (int)x + 18, (int)deckY, new Color(22, 28, 36, 140));
-        Raylib.DrawLine((int)x + 18, (int)fenceTopY - 6, (int)x + 22, (int)fenceTopY - 2, rustWire);
-      }
+      Raylib.DrawLineEx(new Vector2(x, fenceTopY), new Vector2(x, deckY), 1.5f, steel);
     }
   }
 
-  private static void DrawAcUnitSilhouette(float x, float deckY, float clock)
+  private static void DrawRooftopAcUnit(float x, float deckY, float clock) =>
+      DrawAcBox(x, deckY - 24f, 44, 24, clock);
+
+  private static void DrawAcBox(float x, float y, int w, int h, float clock)
   {
-    float y = deckY - 26f;
-    Raylib.DrawRectangle((int)x, (int)y, 48, 26, new Color(15, 20, 28, 248));
-    Raylib.DrawRectangleLines((int)x, (int)y, 48, 26, new Color(34, 44, 58, 210));
-    // Circular industrial fan shroud & rotating dark silhouette blades
-    Vector2 fanCenter = new(x + 16f, y + 13f);
-    Raylib.DrawCircleV(fanCenter, 9f, new Color(8, 11, 16, 255));
-    float spin = clock * 420f;
-    Raylib.DrawPolyLinesEx(fanCenter, 4, 8f, spin, 1.8f, new Color(30, 38, 50, 255));
-    for (int i = 0; i < 4; i++)
+    Raylib.DrawRectangle((int)x, (int)y, w, h, new Color(18, 23, 30, 248));
+    Raylib.DrawRectangleLines((int)x, (int)y, w, h, new Color(40, 48, 58, 220));
+    Vector2 fanCenter = new(x + (h * 0.56f), y + (h * 0.5f));
+    Raylib.DrawCircleV(fanCenter, (h * 0.34f), new Color(8, 11, 15, 255));
+    Raylib.DrawPolyLinesEx(fanCenter, 4, (h * 0.30f), clock * 400f, 1.5f, new Color(34, 42, 52, 255));
+    for (int i = 0; i < 3; i++)
     {
-      Raylib.DrawLine((int)x + 30, (int)y + 5 + (i * 5), (int)x + 43, (int)y + 5 + (i * 5), new Color(24, 32, 44, 255));
+      Raylib.DrawLine((int)(x + h + 2), (int)y + 5 + (i * 5), (int)x + w - 5, (int)y + 5 + (i * 5), new Color(28, 35, 44, 255));
     }
   }
 
   private static void DrawExhaustSteamPipe(float x, float deckY, float height)
   {
-    Raylib.DrawRectangle((int)x - 3, (int)(deckY - height), 6, (int)height, new Color(18, 24, 34, 245));
-    Raylib.DrawRectangle((int)x - 5, (int)(deckY - height), 10, 4, new Color(28, 36, 48, 255));
-  }
-
-  private static void DrawSideConduitBundle(float x, float topY, float len)
-  {
-    Color pipe = new(16, 22, 32, 240);
-    Raylib.DrawLineEx(new Vector2(x, topY), new Vector2(x, topY + len), 2.5f, pipe);
-    Raylib.DrawLineEx(new Vector2(x + 4f, topY + 6f), new Vector2(x + 4f, topY + len - 18f), 1.8f, pipe);
+    Raylib.DrawRectangle((int)x - 3, (int)(deckY - height), 6, (int)height, new Color(20, 26, 34, 245));
+    Raylib.DrawRectangle((int)x - 5, (int)(deckY - height), 10, 4, new Color(32, 39, 49, 255));
   }
 
   private static void DrawAntennaMast(float x, float deckY, float height, float clock, float phaseSeed, Texture2D glowTex)
   {
-    Raylib.DrawLineEx(new Vector2(x, deckY), new Vector2(x, deckY - height), 2.0f, new Color(20, 27, 38, 240));
-    Raylib.DrawLineEx(new Vector2(x - 8f, deckY - (height * 0.65f)), new Vector2(x + 8f, deckY - (height * 0.65f)), 1.4f, new Color(28, 38, 52, 225));
+    Raylib.DrawLineEx(new Vector2(x, deckY), new Vector2(x, deckY - height), 1.8f, new Color(24, 30, 40, 240));
+    Raylib.DrawLineEx(new Vector2(x - 8f, deckY - (height * 0.65f)), new Vector2(x + 8f, deckY - (height * 0.65f)), 1.3f, new Color(32, 40, 52, 225));
 
-    float strobe = 0.20f + (0.80f * MathF.Pow(MathF.Max(0f, MathF.Sin((clock * 3.5f) + phaseSeed)), 4f));
+    float strobe = 0.22f + (0.78f * MathF.Pow(MathF.Max(0f, MathF.Sin((clock * 3.5f) + phaseSeed)), 4f));
     Raylib.BeginBlendMode(BlendMode.Additive);
-    RenderPalette.DrawOpticalGlow(glowTex, new Vector2(x, deckY - height - 1f), 10f * strobe, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.72f * strobe));
+    RenderPalette.DrawOpticalGlow(glowTex, new Vector2(x, deckY - height - 1f), 11f * strobe, RenderPalette.WithAlpha(RenderPalette.SurgicalCrimson, 0.78f * strobe));
     RenderPalette.DrawOpticalGlow(glowTex, new Vector2(x, deckY - height - 1f), 3f, RenderPalette.WithAlpha(RenderPalette.IceWhite, strobe));
     Raylib.EndBlendMode();
   }
 
   private static void DrawOverloadedNode(RectF r, float flashTimer, float clock, Texture2D glowTex, Texture2D flareTex)
   {
-    Raylib.DrawRectangle((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, new Color(8, 12, 18, 230));
-    Raylib.DrawRectangleLines((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, new Color(54, 68, 86, 175));
+    Raylib.DrawRectangle((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, new Color(10, 14, 20, 235));
+    Raylib.DrawRectangleLines((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, new Color(46, 54, 66, 175));
 
     if (MathF.Sin(clock * 48f) > 0.72f)
     {
-      Raylib.DrawText("OFFLINE", (int)r.X + 18, (int)r.Y + 10, 12, new Color(110, 130, 150, 175));
+      Raylib.DrawText("OFFLINE", (int)r.X + 18, (int)r.Y + 10, 11, new Color(105, 120, 136, 175));
     }
 
     if (flashTimer > 0f)

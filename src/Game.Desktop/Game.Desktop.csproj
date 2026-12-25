@@ -15,7 +15,6 @@
     <EmbeddedResource Include="Assets\magrail_deck.png" />
     <EmbeddedResource Include="Assets\vfx_glow.png" />
     <EmbeddedResource Include="Assets\vfx_flare.png" />
-    <EmbeddedResource Include="Assets\hologram_billboards.png" />
     <EmbeddedResource Include="Assets\runner_cyberpunk.png" />
     <EmbeddedResource Include="Assets\runner_run.png" />
     <EmbeddedResource Include="Assets\runner_slash.png" />
@@ -24,7 +23,6 @@
     <EmbeddedResource Include="Assets\corp_gunship.png" />
     <EmbeddedResource Include="Assets\bloom.fs" />
     <EmbeddedResource Include="Assets\afterimage.fs" />
-    <EmbeddedResource Include="Assets\hologram.fs" />
   </ItemGroup>
 
   <PropertyGroup>
