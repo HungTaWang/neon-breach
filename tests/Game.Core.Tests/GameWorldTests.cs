@@ -124,6 +124,34 @@ public sealed class GameWorldTests
   }
 
   [Fact]
+  public void PlayerAnimatorTransitionsAcrossIdleRunAirAndSlashFrames()
+  {
+    var player = new PlayerState { Grounded = true, Vx = 0f };
+    Assert.Equal(PlayerAnimState.Idle, PlayerAnimator.Evaluate(player, 0f).State);
+
+    player.Vx = GameConfig.MoveSpeed;
+    var run0 = PlayerAnimator.Evaluate(player, 0.00f);
+    var run1 = PlayerAnimator.Evaluate(player, 0.16f);
+    Assert.Equal(PlayerAnimState.Run, run0.State);
+    Assert.Equal(PlayerAnimator.RunFrameCount, run0.FrameCount);
+    Assert.NotEqual(run0.FrameIndex, run1.FrameIndex);
+
+    player.Grounded = false;
+    player.Vy = -200f;
+    Assert.Equal(PlayerAnimState.Jump, PlayerAnimator.Evaluate(player, 0f).State);
+    player.Vy = 200f;
+    Assert.Equal(PlayerAnimState.Fall, PlayerAnimator.Evaluate(player, 0f).State);
+
+    player.SlashTimer = GameConfig.SlashDuration * 0.95f;
+    var slashStart = PlayerAnimator.Evaluate(player, 0f);
+    player.SlashTimer = GameConfig.SlashDuration * 0.10f;
+    var slashEnd = PlayerAnimator.Evaluate(player, 0f);
+    Assert.Equal(PlayerAnimState.Slash, slashStart.State);
+    Assert.Equal(0, slashStart.FrameIndex);
+    Assert.Equal(PlayerAnimator.SlashFrameCount - 1, slashEnd.FrameIndex);
+  }
+
+  [Fact]
   public void SaveStorePersistsBestClearTimeAndHandlesMissingFile()
   {
     var tempFile = Path.Combine(Path.GetTempPath(), $"neon_breach_test_{Guid.NewGuid():N}.json");

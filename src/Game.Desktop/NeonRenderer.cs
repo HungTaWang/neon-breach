@@ -38,6 +38,8 @@ internal sealed class NeonRenderer : IDisposable
 
   private readonly Texture2D _backdropTex;
   private readonly Texture2D _runnerTex;
+  private readonly Texture2D _runnerRunTex;
+  private readonly Texture2D _runnerSlashTex;
   private readonly Texture2D _trooperTex;
   private readonly Texture2D _gunshipTex;
   private readonly Raylib_cs.Shader _bloomShader;
@@ -55,6 +57,8 @@ internal sealed class NeonRenderer : IDisposable
   {
     _backdropTex = LoadEmbeddedTexture("backdrop_warzone.png");
     _runnerTex = LoadEmbeddedTexture("runner_cyberpunk.png");
+    _runnerRunTex = LoadEmbeddedTexture("runner_run.png");
+    _runnerSlashTex = LoadEmbeddedTexture("runner_slash.png");
     _trooperTex = LoadEmbeddedTexture("corp_trooper.png");
     _gunshipTex = LoadEmbeddedTexture("corp_gunship.png");
 
@@ -360,8 +364,9 @@ internal sealed class NeonRenderer : IDisposable
     {
       byte alpha = (byte)Math.Clamp(a.Alpha * 145f, 0f, 255f);
       var tint = a.IsDash ? new Color((byte)0, (byte)245, (byte)212, alpha) : new Color((byte)56, (byte)189, (byte)248, alpha);
-      var dst = ComputeSpriteBox(a.X, a.Y, GameConfig.PlayerWidth, GameConfig.PlayerHeight, _runnerTex, targetDrawHeight: 68f);
-      DrawFlippedSprite(_runnerTex, dst, facingRight: a.Facing > 0, tint);
+      int cellW = _runnerRunTex.Width / PlayerAnimator.RunFrameCount;
+      var dst = ComputeCellBox(a.X, a.Y, GameConfig.PlayerWidth, GameConfig.PlayerHeight, cellW, _runnerRunTex.Height, targetDrawHeight: 68f);
+      DrawSheetFrame(_runnerRunTex, 3, PlayerAnimator.RunFrameCount, dst, facingRight: a.Facing > 0, tint);
     }
   }
 
@@ -427,22 +432,18 @@ internal sealed class NeonRenderer : IDisposable
       return;
     }
 
-    // Add subtle stride bob & forward lean when sprinting
-    bool running = pl.Grounded && MathF.Abs(pl.Vx) > 40f;
-    float bobY = running ? MathF.Abs(MathF.Sin(_clock * 16f)) * -3.5f : 0f;
-
-    var dst = ComputeSpriteBox(pl.X, pl.Y + bobY, GameConfig.PlayerWidth, GameConfig.PlayerHeight, _runnerTex, targetDrawHeight: 68f);
-    DrawFlippedSprite(_runnerTex, dst, facingRight: pl.Facing > 0, Color.White);
-
-    if (pl.CurrentSlashArc is { } s)
+    var anim = PlayerAnimator.Evaluate(pl, world.ElapsedSeconds);
+    Texture2D tex = anim.State switch
     {
-      float cx = s.Facing > 0 ? pl.Bounds.Right - 4f : pl.Bounds.Left + 4f;
-      float cy = pl.Bounds.CenterY;
-      float startAngle = s.Facing > 0 ? -70f : 110f;
-      float endAngle = s.Facing > 0 ? 70f : 250f;
-      Raylib.DrawRing(new Vector2(cx, cy), 22f, 52f, startAngle, endAngle, 16, new Color(0, 245, 212, 130));
-      Raylib.DrawRingLines(new Vector2(cx, cy), 34f, 54f, startAngle, endAngle, 16, new Color(210, 255, 255, 240));
-    }
+      PlayerAnimState.Slash => _runnerSlashTex,
+      PlayerAnimState.Run or PlayerAnimState.Jump or PlayerAnimState.Fall or PlayerAnimState.Dash => _runnerRunTex,
+      _ => _runnerTex,
+    };
+
+    int cellW = tex.Width / anim.FrameCount;
+    float drawHeight = anim.State == PlayerAnimState.Slash ? 74f : 68f;
+    var dst = ComputeCellBox(pl.X, pl.Y, GameConfig.PlayerWidth, GameConfig.PlayerHeight, cellW, tex.Height, drawHeight);
+    DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, dst, facingRight: pl.Facing > 0, Color.White);
   }
 
   private void DrawSparks()
@@ -572,27 +573,48 @@ internal sealed class NeonRenderer : IDisposable
     _targetH = safeH;
   }
 
-  private static Rectangle ComputeSpriteBox(
+  private static Rectangle ComputeCellBox(
       float hitboxX,
       float hitboxY,
       float hitboxW,
       float hitboxH,
-      Texture2D tex,
+      int cellW,
+      int cellH,
       float targetDrawHeight)
   {
-    float aspect = tex.Width / (float)tex.Height;
+    float aspect = cellW / (float)cellH;
     float drawW = targetDrawHeight * aspect;
     float drawX = hitboxX + (hitboxW * 0.5f) - (drawW * 0.5f);
     float drawY = hitboxY + hitboxH - targetDrawHeight;
     return new Rectangle(drawX, drawY, drawW, targetDrawHeight);
   }
 
-  private static void DrawFlippedSprite(Texture2D tex, Rectangle dst, bool facingRight, Color tint)
+  private static Rectangle ComputeSpriteBox(
+      float hitboxX,
+      float hitboxY,
+      float hitboxW,
+      float hitboxH,
+      Texture2D tex,
+      float targetDrawHeight) =>
+      ComputeCellBox(hitboxX, hitboxY, hitboxW, hitboxH, tex.Width, tex.Height, targetDrawHeight);
+
+  private static void DrawSheetFrame(
+      Texture2D tex,
+      int frameIndex,
+      int frameCount,
+      Rectangle dst,
+      bool facingRight,
+      Color tint)
   {
-    float srcW = facingRight ? tex.Width : -tex.Width;
-    var src = new Rectangle(0f, 0f, srcW, tex.Height);
+    float cellW = tex.Width / (float)frameCount;
+    float srcX = frameIndex * cellW;
+    float srcW = facingRight ? cellW : -cellW;
+    var src = new Rectangle(srcX, 0f, srcW, tex.Height);
     Raylib.DrawTexturePro(tex, src, dst, Vector2.Zero, 0f, tint);
   }
+
+  private static void DrawFlippedSprite(Texture2D tex, Rectangle dst, bool facingRight, Color tint) =>
+      DrawSheetFrame(tex, 0, 1, dst, facingRight, tint);
 
   private static Texture2D LoadEmbeddedTexture(string fileName)
   {
@@ -638,6 +660,8 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.UnloadShader(_bloomShader);
     Raylib.UnloadTexture(_backdropTex);
     Raylib.UnloadTexture(_runnerTex);
+    Raylib.UnloadTexture(_runnerRunTex);
+    Raylib.UnloadTexture(_runnerSlashTex);
     Raylib.UnloadTexture(_trooperTex);
     Raylib.UnloadTexture(_gunshipTex);
   }

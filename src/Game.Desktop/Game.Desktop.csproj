@@ -11,6 +11,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\backdrop_warzone.png" />
     <EmbeddedResource Include="Assets\runner_cyberpunk.png" />
+    <EmbeddedResource Include="Assets\runner_run.png" />
+    <EmbeddedResource Include="Assets\runner_slash.png" />
     <EmbeddedResource Include="Assets\corp_trooper.png" />
     <EmbeddedResource Include="Assets\corp_gunship.png" />
     <EmbeddedResource Include="Assets\bloom.fs" />
