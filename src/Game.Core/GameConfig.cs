@@ -36,7 +36,7 @@ public static class GameConfig
   public const int MaxHealth = 5;
   public const float BreachTimeScale = 0.20f;
   public const float MaxRam = 5f;
-  public const float RamRegenPerSecond = 1.45f;
+  public const float RamRegenPerSecond = 0.55f;
   public const float BreachDrainPerSecond = 1.6f;
   public const int ShortCircuitCost = 2;
   public const int OverloadCost = 3;
