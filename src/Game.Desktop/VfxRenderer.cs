@@ -167,7 +167,7 @@ internal sealed class VfxRenderer : IDisposable
       bool hitRoof = false;
       foreach (var plat in world.Platforms)
       {
-        if (plat.Kind == PlatformKind.MagRail) continue;
+        if (plat.Kind is not (PlatformKind.Rooftop or PlatformKind.ExtractionPad)) continue;
         if (worldX >= plat.X && worldX <= plat.X + plat.Width &&
             prevWorldY <= plat.Y && nextWorldY >= plat.Y)
         {

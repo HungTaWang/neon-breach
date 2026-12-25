@@ -31,6 +31,8 @@ public enum PlatformKind
 {
   Rooftop,
   MagRail,
+  CargoCrane,
+  SkyCatwalk,
   ExtractionPad,
 }
 

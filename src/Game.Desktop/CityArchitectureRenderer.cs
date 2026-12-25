@@ -31,6 +31,12 @@ internal static class CityArchitectureRenderer
         case PlatformKind.MagRail:
           DrawMagRailPlatform(p, clock, magrailTex, glowTex, flareTex, lightZones, magrailIndex++);
           break;
+        case PlatformKind.CargoCrane:
+          DrawCargoCranePlatform(p, clock, glowTex, flareTex, lightZones);
+          break;
+        case PlatformKind.SkyCatwalk:
+          DrawSkyCatwalkPlatform(p, clock, glowTex, flareTex, lightZones);
+          break;
         case PlatformKind.ExtractionPad:
           DrawSkyscraperDeck(p, clock, facadeTex, rooftopTrimTex, flareTex, lightZones, towerIndex++);
           DrawExtractionBeacon(p, clock, glowTex, flareTex);
@@ -57,7 +63,7 @@ internal static class CityArchitectureRenderer
     int towerIndex = 0;
     foreach (var p in world.Platforms)
     {
-      if (p.Kind == PlatformKind.MagRail) continue;
+      if (p.Kind is PlatformKind.MagRail or PlatformKind.CargoCrane or PlatformKind.SkyCatwalk) continue;
 
       int variant = towerIndex++ % 4;
       bool isWallPenthouse = p.Width < 90f && p.Height > p.Width;
@@ -153,7 +159,7 @@ internal static class CityArchitectureRenderer
 
     foreach (var p in world.Platforms)
     {
-      if (p.Kind == PlatformKind.MagRail || p.Width < 110f) continue;
+      if (p.Kind is PlatformKind.MagRail or PlatformKind.CargoCrane or PlatformKind.SkyCatwalk || p.Width < 110f) continue;
 
       float clipLeft = p.X + 6f;
       float clipRight = p.X + p.Width - 6f;
@@ -241,7 +247,7 @@ internal static class CityArchitectureRenderer
       return;
     }
 
-    float visualHeight = MathF.Max(p.Height, 620f);
+    float visualHeight = MathF.Max(p.Height, 980f - p.Y);
     Color wallTint = variant switch
     {
       1 => new Color(208, 228, 248, 255), // Corporate cool glass atrium
@@ -589,6 +595,97 @@ internal static class CityArchitectureRenderer
     Raylib.EndBlendMode();
 
     lightZones.Add(new SceneLightZone(p.X + (p.Width * 0.5f), p.Y, 155f, nodeGlow));
+  }
+
+  private static void DrawCargoCranePlatform(
+      Platform p,
+      float clock,
+      Texture2D glowTex,
+      Texture2D flareTex,
+      List<SceneLightZone> lightZones)
+  {
+    // Heavy industrial tower-crane jib boom with counterweight mast & dangling hoist wire
+    Color steelDark = new(24, 28, 34, 250);
+    Color hazardYellow = new(210, 154, 26, 235);
+    Color cableSteel = new(44, 52, 62, 230);
+
+    // Tall rear vertical support mast descending into lower haze
+    float mastX = p.X + 26f;
+    Raylib.DrawRectangle((int)mastX - 9, (int)(p.Y - 46f), 18, 920, new Color(18, 22, 28, 244));
+    for (float my = p.Y - 38f; my < p.Y + 620f; my += 28f)
+    {
+      Raylib.DrawLineEx(new Vector2(mastX - 8f, my), new Vector2(mastX + 8f, my + 24f), 1.6f, cableSteel);
+      Raylib.DrawLineEx(new Vector2(mastX + 8f, my), new Vector2(mastX - 8f, my + 24f), 1.6f, cableSteel);
+    }
+
+    // Upper A-frame peak & angled tension cables holding the crane boom
+    Vector2 apex = new(mastX, p.Y - 52f);
+    Raylib.DrawLineEx(apex, new Vector2(p.X + p.Width - 18f, p.Y), 1.8f, cableSteel);
+    Raylib.DrawLineEx(apex, new Vector2(p.X + 6f, p.Y), 1.8f, cableSteel);
+
+    // Main horizontal jib truss deck + amber/charcoal hazard stripes on ends
+    Raylib.DrawRectangle((int)p.X, (int)p.Y, (int)p.Width, (int)p.Height, steelDark);
+    for (float bx = p.X + 6f; bx + 22f <= p.X + p.Width - 6f; bx += 22f)
+    {
+      Raylib.DrawLineEx(new Vector2(bx, p.Y + 2f), new Vector2(bx + 20f, p.Y + p.Height - 2f), 2.0f, cableSteel);
+      Raylib.DrawLineEx(new Vector2(bx + 20f, p.Y + 2f), new Vector2(bx, p.Y + p.Height - 2f), 2.0f, cableSteel);
+    }
+    Raylib.DrawRectangle((int)p.X, (int)p.Y + 3, 18, (int)p.Height - 6, hazardYellow);
+    Raylib.DrawRectangle((int)(p.X + p.Width - 18f), (int)p.Y + 3, 18, (int)p.Height - 6, hazardYellow);
+
+    // Counterweight box behind mast & dangling cargo hoist line below boom tip
+    Raylib.DrawRectangle((int)p.X - 10, (int)p.Y + 4, 24, 16, new Color(36, 40, 48, 252));
+    float hookX = p.X + p.Width - 46f;
+    float sway = MathF.Sin((clock * 1.4f) + p.X) * 4f;
+    Raylib.DrawLineEx(new Vector2(hookX, p.Y + p.Height), new Vector2(hookX + sway, p.Y + p.Height + 74f), 1.4f, cableSteel);
+
+    // Clean cyan ledge line for platform readability + blinking amber aviation beacon atop crane mast
+    Raylib.DrawRectangle((int)p.X, (int)p.Y, (int)p.Width, 2, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.85f));
+    float strobe = 0.35f + (0.65f * MathF.Pow(MathF.Max(0f, MathF.Sin((clock * 3.8f) + p.X)), 4f));
+    Raylib.BeginBlendMode(BlendMode.Additive);
+    RenderPalette.DrawOpticalGlow(glowTex, apex, 13f * strobe, RenderPalette.WithAlpha(RenderPalette.WarningOrange, 0.82f * strobe));
+    RenderPalette.DrawOpticalFlare(flareTex, new Vector2(p.X + (p.Width * 0.5f), p.Y + 1f), 90f, 5f, 0f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.36f));
+    Raylib.EndBlendMode();
+
+    lightZones.Add(new SceneLightZone(p.X + (p.Width * 0.5f), p.Y, 130f, RenderPalette.WarningOrange));
+  }
+
+  private static void DrawSkyCatwalkPlatform(
+      Platform p,
+      float clock,
+      Texture2D glowTex,
+      Texture2D flareTex,
+      List<SceneLightZone> lightZones)
+  {
+    // High-altitude suspended steel mesh maintenance catwalk with overhead tension hangers
+    Color darkFrame = new(18, 22, 29, 248);
+    Color railSteel = new(44, 52, 64, 232);
+
+    // Background steel safety rail behind player
+    DrawRustedGuardRail(p.X + 8f, p.Y, p.Width - 16f);
+
+    // Suspension cables going up toward unseen upper megastructure
+    for (float sx = p.X + 18f; sx <= p.X + p.Width - 16f; sx += p.Width - 36f)
+    {
+      Raylib.DrawLineEx(new Vector2(sx, p.Y - 110f), new Vector2(sx, p.Y), 1.5f, new Color(36, 44, 54, 200));
+    }
+
+    Raylib.DrawRectangle((int)p.X, (int)p.Y, (int)p.Width, (int)p.Height, darkFrame);
+    for (float rx = p.X + 8f; rx < p.X + p.Width - 8f; rx += 16f)
+    {
+      Raylib.DrawLine((int)rx, (int)p.Y + 4, (int)rx + 8, (int)(p.Y + p.Height - 3f), railSteel);
+    }
+
+    // Crisp cyan playable top edge + restrained neon magenta/cyan underside beacons
+    Raylib.DrawRectangle((int)p.X, (int)p.Y, (int)p.Width, 2, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.88f));
+    Raylib.BeginBlendMode(BlendMode.Additive);
+    float pulse = 0.72f + (0.28f * MathF.Sin((clock * 3.2f) + p.X));
+    RenderPalette.DrawOpticalGlow(glowTex, new Vector2(p.X + 16f, p.Y + p.Height + 2f), 11f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.45f * pulse));
+    RenderPalette.DrawOpticalGlow(glowTex, new Vector2(p.X + p.Width - 16f, p.Y + p.Height + 2f), 11f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.45f * pulse));
+    RenderPalette.DrawOpticalFlare(flareTex, new Vector2(p.X + (p.Width * 0.5f), p.Y + 1f), 110f, 5f, 0f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.42f));
+    Raylib.EndBlendMode();
+
+    lightZones.Add(new SceneLightZone(p.X + (p.Width * 0.5f), p.Y, 130f, RenderPalette.NeonHotPink));
   }
 
   private static void DrawExtractionBeacon(Platform p, float clock, Texture2D glowTex, Texture2D flareTex)

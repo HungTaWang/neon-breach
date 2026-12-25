@@ -12,8 +12,10 @@ internal sealed class CityBackdropRenderer
   private readonly Searchlight[] _searchlights =
   [
     new(340f, 0.08f, -74f, 10f, 0.30f, 82f, RenderPalette.CryoCyan),
-    new(720f, 0.08f, -104f, 12f, 0.25f, 96f, RenderPalette.SapphireBlue),
+    new(600f, 0.09f, -92f, 14f, 0.38f, 76f, RenderPalette.SurgicalCrimson),
+    new(880f, 0.08f, -104f, 12f, 0.25f, 96f, RenderPalette.SapphireBlue),
     new(1220f, 0.09f, -82f, 10f, 0.34f, 88f, RenderPalette.SapphireBlue),
+    new(1500f, 0.10f, -68f, 12f, 0.42f, 72f, RenderPalette.WarningOrange),
   ];
 
   // Delicate multi-depth urban hover-traffic pinpoints gliding through lower canyon haze
@@ -39,6 +41,7 @@ internal sealed class CityBackdropRenderer
   {
     DrawSeamlessPanorama(backdropTex, camX, camY, screenW, screenH, breachActive);
     DrawSweepingSearchlights(camX, screenW, screenH, clock);
+    DrawCorporatePursuitPatrols(glowTex, camX, camY, screenW, screenH, clock);
     DrawDistantHoverTraffic(glowTex, camX, screenW, screenH, clock);
     DrawAtmosphericStormMist(screenW, screenH, breachActive);
   }
@@ -52,10 +55,10 @@ internal sealed class CityBackdropRenderer
       bool breachActive)
   {
     float aspect = tex.Width / (float)tex.Height;
-    float drawH = MathF.Max(screenH * 1.06f, 680f);
+    float drawH = MathF.Max(screenH * 1.14f, 740f);
     float drawW = MathF.Max(screenW * 1.10f, drawH * aspect);
     float parallaxX = -(camX * 0.065f);
-    float parallaxY = Math.Clamp(-(camY * 0.035f) - 14f, -40f, 0f);
+    float parallaxY = Math.Clamp(-(camY * 0.055f) - 28f, -56f, 0f);
     float offsetX = parallaxX % drawW;
 
     Color tint = breachActive ? new Color(166, 206, 232, 255) : new Color(224, 232, 240, 255);
@@ -108,6 +111,50 @@ internal sealed class CityBackdropRenderer
     }
 
     Raylib.EndBlendMode();
+  }
+
+  private static void DrawCorporatePursuitPatrols(
+      Texture2D glowTex,
+      float camX,
+      float camY,
+      int screenW,
+      int screenH,
+      float clock)
+  {
+    // Distant armored corporate dropship & security drone formation cruising through city haze
+    float wrapW = MathF.Max(screenW + 360f, 1800f);
+    const int craftCount = 9;
+    float baseVertShift = Math.Clamp(-camY * 0.08f, -24f, 44f);
+
+    for (int i = 0; i < craftCount; i++)
+    {
+      float dir = (i % 3) == 0 ? 1f : -1f;
+      float speed = 28f + ((i % 4) * 11f);
+      float worldPos = (i * (wrapW / craftCount)) + (clock * speed * dir);
+      float parallax = 0.16f + ((i % 3) * 0.045f);
+      float sx = (((worldPos - (camX * parallax)) % wrapW) + wrapW) % wrapW - 140f;
+      if (sx < -100f || sx > screenW + 100f) continue;
+
+      float sy = (screenH * (0.20f + ((i % 5) * 0.105f))) + baseVertShift + (MathF.Sin((clock * 1.9f) + i) * 5f);
+      float scale = 0.72f + ((i % 3) * 0.22f);
+      float hullW = 30f * scale;
+      float hullH = 9f * scale;
+
+      Color hull = new(14, 18, 25, 210);
+      Raylib.DrawRectangle((int)(sx - (hullW * 0.5f)), (int)sy, (int)hullW, (int)hullH, hull);
+      Raylib.DrawRectangle((int)(sx - (hullW * 0.28f)), (int)(sy - (3f * scale)), (int)(hullW * 0.56f), (int)(3f * scale), hull);
+
+      Raylib.BeginBlendMode(BlendMode.Additive);
+      Color beacon = (i % 2) == 0 ? RenderPalette.SurgicalCrimson : RenderPalette.WarningOrange;
+      RenderPalette.DrawOpticalGlow(glowTex, new Vector2(sx + (dir * hullW * 0.36f), sy + (hullH * 0.4f)), 6f * scale, RenderPalette.WithAlpha(beacon, 0.52f));
+      RenderPalette.DrawSoftQuad(
+          new Vector2(sx - 3f, sy + hullH),
+          new Vector2(sx + 3f, sy + hullH),
+          new Vector2(sx + (24f * scale), sy + (92f * scale)),
+          new Vector2(sx - (24f * scale), sy + (92f * scale)),
+          RenderPalette.WithAlpha(beacon, 0.042f));
+      Raylib.EndBlendMode();
+    }
   }
 
   private void DrawDistantHoverTraffic(Texture2D glowTex, float camX, int screenW, int screenH, float clock)

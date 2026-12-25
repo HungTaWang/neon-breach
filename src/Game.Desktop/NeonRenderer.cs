@@ -319,14 +319,17 @@ internal sealed class NeonRenderer : IDisposable
   private static (float CamX, float CamY) ComputeCameraTarget(GameWorld world, int screenW, int screenH)
   {
     float maxWorldX = 0f;
+    float minWorldY = 0f;
     foreach (var plat in world.Platforms)
     {
       maxWorldX = MathF.Max(maxWorldX, plat.X + plat.Width);
+      minWorldY = MathF.Min(minWorldY, plat.Y);
     }
 
     float maxCamX = MathF.Max(2260f, maxWorldX - (screenW * 0.72f));
+    float minCamY = MathF.Min(-120f, minWorldY - 190f);
     float camX = Math.Clamp(world.Player.X - (screenW * 0.36f), -40f, maxCamX);
-    float camY = Math.Clamp(world.Player.Y - (screenH * 0.56f), -120f, 90f);
+    float camY = Math.Clamp(world.Player.Y - (screenH * 0.56f), minCamY, 90f);
     return (camX, camY);
   }
 

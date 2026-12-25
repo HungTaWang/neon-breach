@@ -357,10 +357,14 @@ public sealed class GameWorldTests
   {
     var sector = SectorFactory.CreateSector01();
     float maxRight = sector.Platforms.Max(p => p.X + p.Width);
+    var extractionPad = sector.Platforms.Single(p => p.Kind == PlatformKind.ExtractionPad);
 
-    Assert.True(maxRight >= 5200f);
-    Assert.Contains(sector.Platforms, p => p.Kind == PlatformKind.ExtractionPad);
-    Assert.True(sector.Drones.Count >= 14);
+    Assert.True(maxRight >= 5800f);
+    Assert.True(extractionPad.Y < 0f);
+    Assert.True(extractionPad.X > 5400f);
+    Assert.Contains(sector.Platforms, p => p.Kind == PlatformKind.CargoCrane);
+    Assert.Contains(sector.Platforms, p => p.Kind == PlatformKind.SkyCatwalk);
+    Assert.True(sector.Drones.Count >= 22);
     Assert.Contains(sector.Drones, d => d.Kind == EnemyKind.Trooper);
     Assert.Contains(sector.Drones, d => d.Kind == EnemyKind.Blader);
     Assert.Contains(sector.Drones, d => d.Kind == EnemyKind.Gunship);
@@ -374,6 +378,18 @@ public sealed class GameWorldTests
           d.PatrolMinX >= p.X &&
           d.PatrolMaxX + d.Width <= p.X + p.Width);
       Assert.True(supported, $"Ground enemy at X={d.X}, Y={d.Y} must patrol safely on a platform.");
+    }
+
+    // Every Gunship floats cleanly in mid-air across its full patrol span well above any platform
+    foreach (var g in sector.Drones.Where(e => e.Kind == EnemyKind.Gunship))
+    {
+      float gunshipBottom = g.Y + g.Height;
+      bool overlapsPlatformFloor = sector.Platforms.Any(p =>
+          g.PatrolMaxX + g.Width > p.X &&
+          g.PatrolMinX < p.X + p.Width &&
+          gunshipBottom > p.Y - 50f &&
+          g.Y < p.Y + p.Height);
+      Assert.False(overlapsPlatformFloor, $"Gunship at X={g.X}, Y={g.Y} must float in the air.");
     }
   }
 }
