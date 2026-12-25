@@ -403,46 +403,49 @@ internal sealed class VfxRenderer : IDisposable
     if (pl.CurrentSlashArc is not { } s) return;
 
     float t = 1f - Math.Clamp(pl.SlashTimer / GameConfig.SlashDuration, 0f, 1f);
-    float cx = pl.Bounds.CenterX + (s.Facing * 6f);
+    float cx = pl.Bounds.CenterX - (s.Facing * 2f);
     float cy = pl.Bounds.CenterY - 4f;
 
-    // Oversized 180°+ sweeping crescent (~206 deg arc wrapping dramatically across forward reach)
-    float headDeg = -132f + (t * 242f);
-    float tailDeg = MathF.Max(-146f, headDeg - (206f * (1f - (t * 0.16f))));
-    float maxThick = 38f * (1f - (t * 0.22f));
+    // Snap rapidly across 230+ deg using ease-out so the full oversized 180+ deg crescent fills the strike
+    float headEase = 1f - MathF.Pow(1f - t, 3.2f);
+    float tailEase = MathF.Pow(t, 1.9f);
+    float headDeg = -130f + (headEase * 242f);
+    float tailDeg = -148f + (tailEase * 124f);
+    float maxThick = 42f * (1f - (t * 0.24f));
 
     Raylib.SetShaderValue(_slashShader, _locSlashProgress, t, ShaderUniformDataType.Float);
     Raylib.SetShaderValue(_slashShader, _locSlashTime, clock, ShaderUniformDataType.Float);
 
     Raylib.BeginBlendMode(BlendMode.Additive);
     Raylib.BeginShaderMode(_slashShader);
+    Rlgl.DisableBackfaceCulling();
     Rlgl.SetTexture(_whiteTex.Id);
     Rlgl.Begin((int)DrawMode.Triangles);
 
-    // Layer 5: Overlapping trailing shockwave ribbon shell slightly offset behind/outside main crescent
-    Rlgl.Color4ub(185, 220, 255, 130);
-    EmitSlashArcRibbon(cx, cy, s.Facing, tailDeg - 10f, headDeg - 8f, baseRadius: 50f, maxThick * 1.15f, segments: 24, out _);
+    // Layer 5: Outer trailing spectral energy shell
+    Rlgl.Color4ub(210, 225, 255, 165);
+    EmitSlashArcRibbon(cx, cy, s.Facing, tailDeg - 12f, headDeg - 6f, baseRadius: 54f, maxThick * 1.12f, segments: 26, out _);
 
     // Layers 2-4: Primary multi-tier luminous plasma crescent, spectral dispersion & blinding white cutting core
     Rlgl.Color4ub(255, 255, 255, 255);
-    Vector2 burstPeakPos = EmitSlashArcRibbon(cx, cy, s.Facing, tailDeg, headDeg, baseRadius: 46f, maxThick, segments: 28, out Vector2 tipPos);
+    Vector2 burstPeakPos = EmitSlashArcRibbon(cx, cy, s.Facing, tailDeg, headDeg, baseRadius: 48f, maxThick, segments: 32, out _);
 
     Rlgl.End();
+    Rlgl.DrawRenderBatchActive();
     Rlgl.SetTexture(0);
+    Rlgl.EnableBackfaceCulling();
     Raylib.EndShaderMode();
 
     // Optical forward refraction shockwave ripples ahead of main energy crescent
     DrawForwardRefractionRipples(cx, cy, s.Facing, headDeg, t);
 
-    // Layer 1: Blinding white core & anamorphic starburst anchored on leading cutting peak
-    float flareFade = 1f - (t * 0.42f);
-    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 46f * flareFade, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.58f * flareFade));
-    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 24f * flareFade, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.92f * flareFade));
-    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 148f * flareFade, 13f * flareFade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.95f * flareFade));
-    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 92f * flareFade, 7f * flareFade, 42f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.80f * flareFade));
-    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 92f * flareFade, 7f * flareFade, -42f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.62f * flareFade));
-    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 68f * flareFade, 6f * flareFade, 90f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.78f * flareFade));
-    RenderPalette.DrawOpticalGlow(_glowTex, tipPos, 10f * flareFade, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.65f * flareFade));
+    // Layer 1: Single crisp blinding white core & anamorphic starburst anchored on upper-front cutting crest
+    float flareFade = 1f - (t * 0.45f);
+    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 36f * flareFade, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.52f * flareFade));
+    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 18f * flareFade, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.90f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 140f * flareFade, 11f * flareFade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.95f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 84f * flareFade, 6f * flareFade, 42f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 84f * flareFade, 6f * flareFade, -42f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.56f * flareFade));
 
     Raylib.EndBlendMode();
   }
