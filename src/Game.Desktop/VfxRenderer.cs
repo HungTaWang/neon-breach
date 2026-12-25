@@ -422,12 +422,22 @@ internal sealed class VfxRenderer : IDisposable
     }
   }
 
-  public void DrawKatanaGlowAndSlash(PlayerState pl, float clock, List<SceneLightZone> lightZones)
+  public void DrawKatanaGlowAndSlash(
+      PlayerState pl,
+      PlayerAnimState animState,
+      int animFrame,
+      Rectangle spriteDst,
+      float clock,
+      List<SceneLightZone> lightZones)
   {
-    _ = clock;
-    Vector2 bladePos = new(pl.Bounds.CenterX + (pl.Facing * 20f), pl.Bounds.CenterY);
+    Vector2 bladeMid = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, pl.Facing > 0, 0.55f);
     Color auraCol = pl.IsNeuralHeatActive ? new Color(194, 48, 255, 255) : RenderPalette.NeonHotPink;
-    lightZones.Add(new SceneLightZone(bladePos.X, bladePos.Y, pl.IsSlashing ? 185f : 115f, auraCol));
+    lightZones.Add(new SceneLightZone(bladeMid.X, bladeMid.Y, pl.IsSlashing ? 185f : 110f, auraCol));
+
+    if (animState != PlayerAnimState.Slash)
+    {
+      DrawKatanaEdgeShimmer(animState, animFrame, spriteDst, pl.Facing > 0, clock);
+    }
 
     if (pl.CurrentSlashArc is not { } s) return;
 
@@ -489,6 +499,95 @@ internal sealed class VfxRenderer : IDisposable
     RenderPalette.DrawOpticalFlare(_flareTex, focusPos, 72f * flareFade, 5.5f * flareFade, 16f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.78f * flareFade));
 
     Raylib.EndBlendMode();
+  }
+
+  private void DrawKatanaEdgeShimmer(
+      PlayerAnimState animState,
+      int animFrame,
+      Rectangle spriteDst,
+      bool facingRight,
+      float clock)
+  {
+    Raylib.BeginBlendMode(BlendMode.Additive);
+
+    // 1. Subtle traveling sheen gliding smoothly from hilt to tip along the cutting edge
+    float sweepPhase = (clock * 0.62f) % 1.45f;
+    if (sweepPhase <= 1f)
+    {
+      float fade = MathF.Sin(sweepPhase * MathF.PI);
+      Vector2 pos = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, facingRight, sweepPhase);
+      Color edgeTint = SampleBladeRgbGradient(sweepPhase);
+      DrawSparkleGlint(pos, size: 13f * (0.7f + (0.3f * fade)), alpha: 0.44f * fade, edgeTint, tiltDeg: facingRight ? -38f : 38f);
+    }
+
+    // 2. Gentle alternating micro-twinkles so the blade shimmers without excessive glare
+    float tw1 = MathF.Pow(0.5f + (0.5f * MathF.Sin(clock * 4.2f)), 4f);
+    if (tw1 > 0.08f)
+    {
+      Vector2 p1 = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, facingRight, 0.34f);
+      DrawSparkleGlint(p1, size: 9.5f, alpha: 0.36f * tw1, SampleBladeRgbGradient(0.34f), tiltDeg: 0f);
+    }
+
+    float tw2 = MathF.Pow(0.5f + (0.5f * MathF.Sin((clock * 3.7f) + 2.1f)), 4f);
+    if (tw2 > 0.08f)
+    {
+      Vector2 p2 = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, facingRight, 0.82f);
+      DrawSparkleGlint(p2, size: 10.5f, alpha: 0.38f * tw2, SampleBladeRgbGradient(0.82f), tiltDeg: 22f);
+    }
+
+    Raylib.EndBlendMode();
+  }
+
+  private void DrawSparkleGlint(Vector2 center, float size, float alpha, Color tint, float tiltDeg)
+  {
+    RenderPalette.DrawOpticalGlow(_glowTex, center, size * 0.42f, RenderPalette.WithAlpha(tint, alpha * 0.55f));
+    RenderPalette.DrawOpticalFlare(_flareTex, center, size, size * 0.17f, tiltDeg, RenderPalette.WithAlpha(tint, alpha * 0.85f));
+    RenderPalette.DrawOpticalFlare(_flareTex, center, size * 0.82f, size * 0.15f, tiltDeg + 90f, RenderPalette.WithAlpha(RenderPalette.IceWhite, alpha * 0.90f));
+  }
+
+  private static Color SampleBladeRgbGradient(float t)
+  {
+    Color cRed = new(255, 32, 104, 255);
+    Color cBlue = new(36, 184, 255, 255);
+    Color cPurple = new(196, 48, 255, 255);
+    return t < 0.48f
+        ? RenderPalette.BlendRgb(cRed, cBlue, t / 0.48f)
+        : RenderPalette.BlendRgb(cBlue, cPurple, (t - 0.48f) / 0.52f);
+  }
+
+  private static Vector2 EvaluateBladeEdgePoint(
+      PlayerAnimState animState,
+      int animFrame,
+      Rectangle spriteDst,
+      bool facingRight,
+      float u)
+  {
+    const float cellW = 384f;
+    const float cellH = 304f;
+    (Vector2 p0, Vector2 pm, Vector2 p1) = animState switch
+    {
+      PlayerAnimState.Idle or PlayerAnimState.WallSlide => (new Vector2(240f, 138f), new Vector2(284f, 83f), new Vector2(329f, 10f)),
+      _ => (animFrame % 6) switch
+      {
+        0 => (new Vector2(248f, 167f), new Vector2(315f, 143f), new Vector2(383f, 108f)),
+        1 => (new Vector2(248f, 172f), new Vector2(315f, 153f), new Vector2(383f, 124f)),
+        2 => (new Vector2(248f, 166f), new Vector2(315f, 155f), new Vector2(383f, 135f)),
+        3 => (new Vector2(248f, 161f), new Vector2(315f, 145f), new Vector2(383f, 118f)),
+        4 => (new Vector2(248f, 165f), new Vector2(315f, 144f), new Vector2(383f, 111f)),
+        _ => (new Vector2(248f, 167f), new Vector2(315f, 140f), new Vector2(383f, 101f)),
+      },
+    };
+
+    float t = Math.Clamp(u, 0f, 1f);
+    Vector2 px = t < 0.5f
+        ? Vector2.Lerp(p0, pm, t * 2f)
+        : Vector2.Lerp(pm, p1, (t - 0.5f) * 2f);
+
+    float nx = px.X / cellW;
+    float ny = px.Y / cellH;
+    float worldX = spriteDst.X + ((facingRight ? nx : (1f - nx)) * spriteDst.Width);
+    float worldY = spriteDst.Y + (ny * spriteDst.Height);
+    return new Vector2(worldX, worldY);
   }
 
   private static void DrawIaiStyleSlashArcStreams(

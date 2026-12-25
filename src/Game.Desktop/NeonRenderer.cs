@@ -286,7 +286,7 @@ internal sealed class NeonRenderer : IDisposable
     }
 
     RenderPalette.DrawSheetFrame(tex, anim.FrameIndex, anim.FrameCount, dst, facingRight: pl.Facing > 0, Color.White);
-    _vfx.DrawKatanaGlowAndSlash(pl, _clock, _lightZones);
+    _vfx.DrawKatanaGlowAndSlash(pl, anim.State, anim.FrameIndex, dst, _clock, _lightZones);
   }
 
   private (Texture2D Texture, int FrameCount, float DrawHeight) ResolvePlayerSprite(PlayerAnimState state) =>
@@ -301,17 +301,45 @@ internal sealed class NeonRenderer : IDisposable
   {
     if (!world.Player.BreachActive) return;
 
+    const float scanRadius = 340f;
+    const float scanRadiusSq = scanRadius * scanRadius;
+    float px = world.Player.Bounds.CenterX;
+    float py = world.Player.Bounds.CenterY;
     var targetDrone = world.FindNearestHackableDrone();
-    if (targetDrone is not null)
+
+    foreach (var d in world.Drones)
     {
-      var r = targetDrone.Bounds;
-      Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.CyberGold);
-      Raylib.DrawText("[1] SHORT CIRCUIT (2 RAM)", (int)r.X - 24, (int)r.Y - 26, 13, RenderPalette.CyberGold);
+      if (!d.Alive) continue;
+      float dx = d.Bounds.CenterX - px;
+      float dy = d.Bounds.CenterY - py;
+      if ((dx * dx) + (dy * dy) > scanRadiusSq) continue;
+
+      var r = d.Bounds;
+      if (d == targetDrone)
+      {
+        Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.CyberGold);
+        Raylib.DrawText("[1] SHORT CIRCUIT (2 RAM)", (int)r.X - 24, (int)r.Y - 26, 13, RenderPalette.CyberGold);
+      }
+      else
+      {
+        Raylib.DrawRectangleLines((int)r.X - 5, (int)r.Y - 5, (int)r.Width + 10, (int)r.Height + 10, RenderPalette.SurgicalCrimson);
+      }
+    }
+
+    foreach (var p in world.Projectiles)
+    {
+      if (!p.Active || p.ReflectedByPlayer) continue;
+      float dx = p.X - px;
+      float dy = p.Y - py;
+      if ((dx * dx) + (dy * dy) > scanRadiusSq) continue;
+
+      Raylib.DrawRectangleLines((int)p.X - 9, (int)p.Y - 9, 18, 18, RenderPalette.WarningOrange);
     }
   }
 
   private static void DrawHud(GameWorld world, SaveData save, int w, int h)
   {
+    _ = save;
     Raylib.DrawRectangle(18, 18, 344, 96, new Color(7, 12, 22, 215));
     Raylib.DrawRectangleLines(18, 18, 344, 96, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.55f));
     Raylib.DrawRectangle(18, 18, 4, 96, RenderPalette.CryoCyan);
@@ -344,11 +372,6 @@ internal sealed class NeonRenderer : IDisposable
     }
 
     Raylib.DrawText($"TIME {world.ElapsedSeconds:F2}s   SCORE {world.Score}   PARRY {world.Parries}", 34, 84, 14, new Color(185, 206, 228, 255));
-
-    if (save.BestTimeSeconds is { } best)
-    {
-      Raylib.DrawText($"BEST {best:F2}s ({save.BestRank})", w - 210, 24, 15, RenderPalette.CyberGold);
-    }
 
     if (world.Status != RunStatus.Playing)
     {
