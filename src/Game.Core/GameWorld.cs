@@ -299,7 +299,7 @@ public sealed class GameWorld
       if (_afterimageSpawnTimer <= 0f)
       {
         SpawnAfterimage(0.88f, isDash: true, isBreach: Player.BreachActive);
-        _afterimageSpawnTimer = 0.042f;
+        _afterimageSpawnTimer = 0.052f;
       }
     }
     else
@@ -357,7 +357,7 @@ public sealed class GameWorld
         if (_afterimageSpawnTimer <= 0f)
         {
           SpawnAfterimage(0.92f, isDash: false, isBreach: true);
-          _afterimageSpawnTimer = 0.048f;
+          _afterimageSpawnTimer = 0.062f;
         }
       }
       else
@@ -636,7 +636,7 @@ public sealed class GameWorld
   {
     for (int i = _afterimages.Count - 1; i >= 0; i--)
     {
-      float fadeRate = _afterimages[i].IsBreach ? 1.15f : 2.20f;
+      float fadeRate = _afterimages[i].IsBreach ? 0.62f : 1.35f;
       var nextAlpha = _afterimages[i].Alpha - (dt * fadeRate);
       if (nextAlpha <= 0f)
       {
