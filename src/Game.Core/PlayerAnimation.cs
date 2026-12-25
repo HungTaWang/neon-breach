@@ -32,7 +32,9 @@ public static class PlayerAnimator
 
     if (player.IsDashing)
     {
-      return new PlayerAnimationFrame(PlayerAnimState.Dash, 3, RunFrameCount);
+      return player.IsIaijutsuDashing
+          ? new PlayerAnimationFrame(PlayerAnimState.Slash, 1, SlashFrameCount)
+          : new PlayerAnimationFrame(PlayerAnimState.Dash, 3, RunFrameCount);
     }
 
     if (!player.Grounded && player.WallContactDir != 0)

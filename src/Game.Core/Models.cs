@@ -138,6 +138,7 @@ public enum GameEventType
 {
   Jump,
   Dash,
+  IaijutsuDash,
   Slash,
   Parry,
   EnemyFired,

@@ -263,7 +263,7 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.DrawRectangle(18, 18, 4, 96, RenderPalette.CryoCyan);
 
     Raylib.DrawText("VIT", 34, 30, 15, new Color(210, 225, 240, 255));
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < GameConfig.MaxHealth; i++)
     {
       Color c = i < world.Player.Health ? RenderPalette.SurgicalCrimson : new Color(28, 36, 52, 255);
       Raylib.DrawRectangle(82 + (i * 28), 30, 22, 13, c);
@@ -276,6 +276,10 @@ internal sealed class NeonRenderer : IDisposable
       Color c = i < filledRam ? RenderPalette.CryoCyan : new Color(24, 34, 50, 255);
       Raylib.DrawRectangle(82 + (i * 28), 56, 22, 13, c);
     }
+
+    string iaiTag = filledRam >= GameConfig.DashIaijutsuCost ? "IAI READY" : "IAI 2 RAM";
+    Color iaiColor = filledRam >= GameConfig.DashIaijutsuCost ? RenderPalette.NeonHotPink : new Color(115, 130, 150, 210);
+    Raylib.DrawText(iaiTag, 232, 56, 13, iaiColor);
 
     Raylib.DrawText($"TIME {world.ElapsedSeconds:F2}s   SCORE {world.Score}   PARRY {world.Parries}", 34, 84, 14, new Color(185, 206, 228, 255));
 
@@ -293,7 +297,7 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.DrawRectangleLines(barX, barY, barW, barH, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f));
     Raylib.DrawRectangle(barX, barY, 4, barH, RenderPalette.CryoCyan);
     Raylib.DrawText(
-        "A/D Move  |  Space Jump/Double/Wall  |  Shift Dash  |  J/LMB Slash & Parry  |  E/RMB Breach Time  |  1/2 Hack  |  F11 Fullscreen  |  R Restart",
+        "A/D Move  |  Space Jump  |  Shift Iai-Dash (2)  |  J/LMB Slash & Parry  |  E/RMB Breach  |  1/2 Hack  |  R Restart",
         barX + 14,
         barY + 6,
         13,

@@ -88,6 +88,10 @@ internal sealed class VfxRenderer : IDisposable
   private float _steamEmitTimer;
   private float _parryFlareTimer;
   private Vector2 _parryFlarePos;
+  private float _iaiFlashTimer;
+  private Vector2 _iaiStartPos;
+  private Vector2 _iaiEndPos;
+  private int _iaiFacing = 1;
 
   public VfxRenderer(string afterimageShaderSource, string slashShaderSource, Texture2D glowTex, Texture2D flareTex)
   {
@@ -149,6 +153,15 @@ internal sealed class VfxRenderer : IDisposable
     if (_parryFlareTimer > 0f)
     {
       _parryFlareTimer = MathF.Max(0f, _parryFlareTimer - dt);
+    }
+
+    if (_iaiFlashTimer > 0f)
+    {
+      _iaiFlashTimer = MathF.Max(0f, _iaiFlashTimer - dt);
+      if (world.Player.IsIaijutsuDashing)
+      {
+        _iaiEndPos = new Vector2(world.Player.Bounds.CenterX, world.Player.Bounds.CenterY);
+      }
     }
 
     // Update falling raindrops & trigger splash droplets when hitting a rooftop platform surface
@@ -268,6 +281,16 @@ internal sealed class VfxRenderer : IDisposable
           break;
         case GameEventType.Dash:
           SpawnBurst(pl.Bounds.CenterX, pl.Bounds.CenterY, RenderPalette.CryoCyan, 14, 260f, 2.2f);
+          break;
+        case GameEventType.IaijutsuDash:
+          _iaiFlashTimer = 0.28f;
+          _iaiStartPos = new Vector2(pl.DashStartX, pl.DashStartY);
+          _iaiEndPos = new Vector2(pl.Bounds.CenterX, pl.Bounds.CenterY);
+          _iaiFacing = pl.Facing;
+          SpawnBurst(pl.DashStartX, pl.DashStartY, RenderPalette.IceWhite, 14, 340f, 2.4f);
+          SpawnBurst(pl.DashStartX, pl.DashStartY, RenderPalette.NeonHotPink, 18, 390f, 2.6f);
+          SpawnBurst(pl.DashStartX, pl.DashStartY, RenderPalette.CryoCyan, 16, 360f, 2.4f);
+          _rings.Add(new ShockwaveRing { X = pl.DashStartX, Y = pl.DashStartY, MaxRadius = 112f, Life = 0.24f, MaxLife = 0.24f, Color = RenderPalette.NeonHotPink });
           break;
         case GameEventType.Slash:
           SpawnGroundPressureWave(world);
@@ -772,7 +795,43 @@ internal sealed class VfxRenderer : IDisposable
       RenderPalette.DrawOpticalGlow(_glowTex, _parryFlarePos, 52f * f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.68f * f));
     }
 
+    if (_iaiFlashTimer > 0f)
+    {
+      DrawIaijutsuDashVfx(_iaiFlashTimer / 0.28f);
+    }
+
     Raylib.EndBlendMode();
+  }
+
+  private void DrawIaijutsuDashVfx(float f)
+  {
+    Color iaiViolet = new(184, 36, 255, 255);
+    Vector2 tipPos = new(_iaiEndPos.X + (_iaiFacing * 44f), _iaiEndPos.Y);
+
+    // 1. Sheath-draw origin starburst (koiguchi-kiri glint)
+    RenderPalette.DrawOpticalGlow(_glowTex, _iaiStartPos, 38f * f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.68f * f));
+    RenderPalette.DrawOpticalFlare(_flareTex, _iaiStartPos, 140f * f, 10f * f, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.92f * f));
+    RenderPalette.DrawOpticalFlare(_flareTex, _iaiStartPos, 92f * f, 7f * f, 45f, RenderPalette.WithAlpha(iaiViolet, 0.80f * f));
+    RenderPalette.DrawOpticalFlare(_flareTex, _iaiStartPos, 92f * f, 7f * f, -45f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.78f * f));
+
+    // 2. Supersonic horizontal Iaido blade-cut ribbon across dash wake
+    Raylib.DrawLineEx(_iaiStartPos, tipPos, 18f * f, RenderPalette.WithAlpha(iaiViolet, 0.42f * f));
+    Raylib.DrawLineEx(_iaiStartPos, tipPos, 10f * f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.68f * f));
+    Raylib.DrawLineEx(_iaiStartPos, tipPos, 5.5f * f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.85f * f));
+    Raylib.DrawLineEx(_iaiStartPos, tipPos, 2.2f * f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.96f * f));
+
+    // Parallel secondary cyber-katana speed slash lines
+    Vector2 upA = new(_iaiStartPos.X, _iaiStartPos.Y - 12f);
+    Vector2 upB = new(tipPos.X - (_iaiFacing * 18f), tipPos.Y - 8f);
+    Vector2 dnA = new(_iaiStartPos.X, _iaiStartPos.Y + 12f);
+    Vector2 dnB = new(tipPos.X - (_iaiFacing * 12f), tipPos.Y + 9f);
+    Raylib.DrawLineEx(upA, upB, 2.0f * f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.72f * f));
+    Raylib.DrawLineEx(dnA, dnB, 2.0f * f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.72f * f));
+
+    // 3. Leading drawn-blade optical spearhead flare at tip
+    RenderPalette.DrawOpticalGlow(_glowTex, tipPos, 28f * f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.75f * f));
+    RenderPalette.DrawOpticalFlare(_flareTex, tipPos, 130f * f, 11f * f, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.94f * f));
+    RenderPalette.DrawOpticalFlare(_flareTex, tipPos, 86f * f, 6f * f, _iaiFacing > 0 ? -24f : 24f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.82f * f));
   }
 
   /// <summary>Layer L10: Screen-space rain streaks dynamically tinted by nearby World-to-Screen light zones.</summary>

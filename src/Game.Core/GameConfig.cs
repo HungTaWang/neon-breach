@@ -19,10 +19,11 @@ public static class GameConfig
   public const float CoyoteDuration = 0.10f;
   public const float JumpBufferDuration = 0.12f;
 
-  // Dash
+  // Dash & Iaijutsu
   public const float DashSpeed = 860f;
   public const float DashDuration = 0.16f;
   public const float DashCooldown = 0.55f;
+  public const int DashIaijutsuCost = 2;
 
   // Combat & Parry
   public const float SlashDuration = 0.16f;
@@ -31,9 +32,10 @@ public static class GameConfig
   public const float SlashRangeY = 76f;
   public const float HitStopDuration = 0.055f;
 
-  // Breach Time & Quickhacks
+  // Vitals, Breach Time & Quickhacks
+  public const int MaxHealth = 5;
   public const float BreachTimeScale = 0.20f;
-  public const float MaxRam = 8f;
+  public const float MaxRam = 5f;
   public const float RamRegenPerSecond = 1.45f;
   public const float BreachDrainPerSecond = 1.6f;
   public const int ShortCircuitCost = 2;

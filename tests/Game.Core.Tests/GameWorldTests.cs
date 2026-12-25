@@ -392,4 +392,51 @@ public sealed class GameWorldTests
       Assert.False(overlapsPlatformFloor, $"Gunship at X={g.X}, Y={g.Y} must float in the air.");
     }
   }
+
+  [Fact]
+  public void IaijutsuDashSpendsTwoRamDestroysEnemiesAndFallsBackWhenLowRam()
+  {
+    var enemy = new EnemyDrone(170f, 346f, 170f, 170f, EnemyKind.Trooper);
+    var world = new GameWorld(CreateFlatArena(enemy));
+
+    Assert.Equal(5, GameConfig.MaxHealth);
+    Assert.Equal(5f, GameConfig.MaxRam);
+    Assert.Equal(5, world.Player.Health);
+    Assert.Equal(5f, world.Player.Ram);
+
+    for (int i = 0; i < 6; i++) world.Step(GameConfig.FixedDeltaTime, Idle);
+
+    // First dash with >= 2 RAM triggers empowered Iaijutsu katana dash and cuts through enemy
+    world.Step(GameConfig.FixedDeltaTime, Idle with { DashPressed = true });
+    Assert.True(world.Player.IsDashing);
+    Assert.True(world.Player.IsIaijutsuDashing);
+    Assert.InRange(world.Player.Ram, 2.9f, 3.1f);
+    Assert.Contains(GameEventType.IaijutsuDash, world.FrameEvents);
+    Assert.Equal(PlayerAnimState.Slash, PlayerAnimator.Evaluate(world.Player, 0f).State);
+
+    for (int i = 0; i < 10; i++)
+    {
+      world.Step(GameConfig.FixedDeltaTime, Idle);
+    }
+    Assert.False(enemy.Alive);
+
+    // Drain RAM below 2 and cooldown completely
+    world.Player.Ram = 1.0f;
+    world.Player.DashCooldown = 0f;
+    var secondEnemy = new EnemyDrone(320f, 346f, 320f, 320f, EnemyKind.Trooper);
+    var fallbackWorld = new GameWorld(CreateFlatArena(secondEnemy));
+    for (int i = 0; i < 6; i++) fallbackWorld.Step(GameConfig.FixedDeltaTime, Idle);
+    fallbackWorld.Player.Ram = 1.0f;
+
+    fallbackWorld.Step(GameConfig.FixedDeltaTime, Idle with { DashPressed = true });
+    Assert.True(fallbackWorld.Player.IsDashing);
+    Assert.False(fallbackWorld.Player.IsIaijutsuDashing);
+    Assert.Contains(GameEventType.Dash, fallbackWorld.FrameEvents);
+    Assert.DoesNotContain(GameEventType.IaijutsuDash, fallbackWorld.FrameEvents);
+    for (int i = 0; i < 20; i++)
+    {
+      fallbackWorld.Step(GameConfig.FixedDeltaTime, Idle);
+    }
+    Assert.True(secondEnemy.Alive);
+  }
 }

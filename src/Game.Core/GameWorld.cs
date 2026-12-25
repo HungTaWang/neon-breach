@@ -75,12 +75,15 @@ public sealed class GameWorld
     Player.AirJumpsRemaining = 1;
     Player.DashTimer = 0f;
     Player.DashCooldown = 0f;
+    Player.IsIaijutsuDashing = false;
+    Player.DashStartX = _spawnX;
+    Player.DashStartY = _spawnY;
     Player.InvulnerableTimer = 0f;
     Player.SlashTimer = 0f;
     Player.SlashCooldown = 0f;
     Player.BreachActive = false;
     Player.Ram = GameConfig.MaxRam;
-    Player.Health = 3;
+    Player.Health = GameConfig.MaxHealth;
 
     Status = RunStatus.Playing;
     ElapsedSeconds = 0f;
@@ -99,8 +102,8 @@ public sealed class GameWorld
   public string ComputeRank()
   {
     if (Status != RunStatus.Victory) return "-";
-    if (ElapsedSeconds <= 35f && Player.Health == 3) return "S";
-    if (ElapsedSeconds <= 55f) return "A";
+    if (ElapsedSeconds <= 55f && Player.Health == GameConfig.MaxHealth) return "S";
+    if (ElapsedSeconds <= 85f) return "A";
     return "B";
   }
 
@@ -285,16 +288,33 @@ public sealed class GameWorld
 
     if (input.DashPressed && Player.DashCooldown <= 0f)
     {
+      Player.DashStartX = Player.Bounds.CenterX;
+      Player.DashStartY = Player.Bounds.CenterY;
       Player.DashTimer = GameConfig.DashDuration;
       Player.DashCooldown = GameConfig.DashCooldown;
       Player.Vx = Player.Facing * GameConfig.DashSpeed;
       Player.Vy = 0f;
-      _frameEvents.Add(GameEventType.Dash);
+
+      if (Player.Ram >= GameConfig.DashIaijutsuCost)
+      {
+        Player.Ram -= GameConfig.DashIaijutsuCost;
+        Player.IsIaijutsuDashing = true;
+        _frameEvents.Add(GameEventType.IaijutsuDash);
+      }
+      else
+      {
+        Player.IsIaijutsuDashing = false;
+        _frameEvents.Add(GameEventType.Dash);
+      }
     }
 
     if (Player.IsDashing)
     {
       Player.DashTimer = MathF.Max(0f, Player.DashTimer - dt);
+      if (Player.DashTimer <= 0f)
+      {
+        Player.IsIaijutsuDashing = false;
+      }
       _afterimageSpawnTimer -= dt;
       if (_afterimageSpawnTimer <= 0f)
       {
@@ -537,18 +557,19 @@ public sealed class GameWorld
     var slash = Player.CurrentSlashArc;
     RectF? slashRect = slash is { } s ? new RectF(s.X, s.Y, s.Width, s.Height) : null;
 
-    // 1. Katana slash destroys drones, clashes enemy blades, & parries incoming projectiles
-    if (slashRect is { } sr)
+    // 1. Katana slash & Iaijutsu dash destroy drones, clash enemy blades, & parry incoming projectiles
+    var iaiRect = Player.CurrentIaijutsuBounds;
+    if (slashRect is not null || iaiRect is not null)
     {
       foreach (var drone in _drones)
       {
         if (!drone.Alive) continue;
 
-        bool bodyHit = sr.Intersects(drone.Bounds);
-        bool bladeClash = drone.CurrentMeleeSlashBounds is { } eb && sr.Intersects(eb);
-        if (!bodyHit && !bladeClash) continue;
+        bool hitByIai = iaiRect is { } ir && ir.Intersects(drone.Bounds);
+        bool hitBySlash = slashRect is { } sr && (sr.Intersects(drone.Bounds) || (drone.CurrentMeleeSlashBounds is { } eb && sr.Intersects(eb)));
+        if (!hitByIai && !hitBySlash) continue;
 
-        if (drone.Kind == EnemyKind.Blader && drone.IsMeleeStriking)
+        if (!hitByIai && drone.Kind == EnemyKind.Blader && drone.IsMeleeStriking)
         {
           drone.MeleeWindupTimer = 0f;
           drone.MeleeStrikeTimer = 0f;
@@ -564,16 +585,18 @@ public sealed class GameWorld
         }
 
         drone.Alive = false;
-        Score += 200;
+        Score += hitByIai ? 250 : 200;
         HitStopTimer = GameConfig.HitStopDuration;
-        CameraShakeTimer = 0.12f;
+        CameraShakeTimer = hitByIai ? 0.15f : 0.12f;
         _frameEvents.Add(GameEventType.EnemyDown);
       }
 
       foreach (var proj in _projectiles)
       {
         if (!proj.Active || proj.ReflectedByPlayer) continue;
-        if (sr.Intersects(proj.Bounds))
+        bool parryBySlash = slashRect is { } sr && sr.Intersects(proj.Bounds);
+        bool parryByIai = iaiRect is { } ir && ir.Intersects(proj.Bounds);
+        if (parryBySlash || parryByIai)
         {
           proj.ReflectedByPlayer = true;
           proj.Vx = -proj.Vx * 1.85f;
