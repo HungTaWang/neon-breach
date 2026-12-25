@@ -19,6 +19,7 @@ internal static class Program
     var saveStore = new SaveStore();
     var save = saveStore.Load();
     bool showTitleCover = true;
+    bool isPaused = false;
     bool recordedOutcome = false;
     float accumulator = 0f;
 
@@ -54,8 +55,43 @@ internal static class Program
         if (clickedStart || pressedStart)
         {
           showTitleCover = false;
+          isPaused = false;
           accumulator = 0f;
         }
+        continue;
+      }
+
+      if (world.Status == RunStatus.Playing && Raylib.IsKeyPressed(KeyboardKey.P))
+      {
+        isPaused = !isPaused;
+        accumulator = 0f;
+        audio.Update(frameDt, world, isPaused);
+        renderer.Render(world, save, sw, sh, isPaused: isPaused);
+        continue;
+      }
+
+      if (isPaused)
+      {
+        var mousePos = Raylib.GetMousePosition();
+        bool mouseClick = Raylib.IsMouseButtonPressed(MouseButton.Left);
+        bool resumeClicked = mouseClick && Raylib.CheckCollisionPointRec(mousePos, NeonRenderer.GetPauseResumeBounds(sw, sh));
+        bool restartClicked = mouseClick && Raylib.CheckCollisionPointRec(mousePos, NeonRenderer.GetPauseRestartBounds(sw, sh));
+
+        if (restartClicked || Raylib.IsKeyPressed(KeyboardKey.R))
+        {
+          world.Reset();
+          isPaused = false;
+          recordedOutcome = false;
+          accumulator = 0f;
+        }
+        else if (resumeClicked)
+        {
+          isPaused = false;
+          accumulator = 0f;
+        }
+
+        audio.Update(frameDt, world, isPaused);
+        renderer.Render(world, save, sw, sh, isPaused: isPaused);
         continue;
       }
 

@@ -68,14 +68,19 @@ internal sealed class SynthAudio : IDisposable
     }
   }
 
-  public void Update(float dt, GameWorld world)
+  public void Update(float dt, GameWorld world, bool isPaused = false)
   {
     if (!_audioReady || !_bgmLoaded) return;
 
     float targetPitch = 1f;
     float targetVol = 0.45f;
 
-    if (world.Status != RunStatus.Playing)
+    if (isPaused)
+    {
+      targetPitch = 0.92f;
+      targetVol = 0.18f;
+    }
+    else if (world.Status != RunStatus.Playing)
     {
       targetPitch = world.Status == RunStatus.Defeated ? 0.68f : 1.0f;
       targetVol = 0.22f;

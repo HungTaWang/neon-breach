@@ -83,7 +83,19 @@ internal sealed class NeonRenderer : IDisposable
   public static Rectangle GetStartButtonBounds(int screenW, int screenH) =>
       new((screenW * 0.5f) - 125f, (screenH * 0.5f) - 52f, 250f, 52f);
 
-  public void Render(GameWorld world, SaveData save, int screenW, int screenH, bool showTitleCover = false)
+  public static Rectangle GetPauseResumeBounds(int screenW, int screenH) =>
+      new((screenW * 0.5f) - 125f, (screenH * 0.5f) - 34f, 250f, 48f);
+
+  public static Rectangle GetPauseRestartBounds(int screenW, int screenH) =>
+      new((screenW * 0.5f) - 125f, (screenH * 0.5f) + 28f, 250f, 48f);
+
+  public void Render(
+      GameWorld world,
+      SaveData save,
+      int screenW,
+      int screenH,
+      bool showTitleCover = false,
+      bool isPaused = false)
   {
     EnsureRenderTarget(screenW, screenH);
 
@@ -169,11 +181,15 @@ internal sealed class NeonRenderer : IDisposable
 
     if (showTitleCover)
     {
-      DrawTitleCover(save, screenW, screenH, _clock);
+      DrawTitleCover(screenW, screenH, _clock);
     }
     else
     {
       DrawHud(world, save, screenW, screenH);
+      if (isPaused)
+      {
+        DrawPauseOverlay(screenW, screenH, _clock);
+      }
     }
     Raylib.EndDrawing();
   }
@@ -360,7 +376,7 @@ internal sealed class NeonRenderer : IDisposable
     }
   }
 
-  private static void DrawTitleCover(SaveData save, int w, int h, float clock)
+  private static void DrawTitleCover(int w, int h, float clock)
   {
     Raylib.DrawRectangle(0, 0, w, h, new Color(4, 8, 16, 178));
 
@@ -370,23 +386,10 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.DrawText("NEON BREACH", centerX - 188, titleY - 1, 52, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.45f));
     Raylib.DrawText("CYBER-KATANA VERTICAL INFILTRATION", centerX - 166, titleY + 60, 15, new Color(195, 218, 236, 230));
 
-    if (save.BestTimeSeconds is { } best)
-    {
-      string bestText = $"BEST CLEAR  {best:F2}s  (RANK {save.BestRank})";
-      Raylib.DrawText(bestText, centerX - 122, titleY + 88, 14, RenderPalette.CyberGold);
-    }
-
     // Interactive START button
     var startRect = GetStartButtonBounds(w, h);
-    bool hovered = Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), startRect);
     float pulse = 0.72f + (0.28f * MathF.Sin(clock * 4.5f));
-    Color borderCol = hovered ? RenderPalette.NeonHotPink : RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.90f * pulse);
-    Color fillCol = hovered ? new Color(34, 12, 38, 235) : new Color(8, 20, 34, 225);
-
-    Raylib.DrawRectangleRec(startRect, fillCol);
-    Raylib.DrawRectangleLinesEx(startRect, hovered ? 2.5f : 1.8f, borderCol);
-    Raylib.DrawRectangle((int)startRect.X, (int)startRect.Y, 5, (int)startRect.Height, hovered ? RenderPalette.NeonHotPink : RenderPalette.CryoCyan);
-    Raylib.DrawText("START", (int)startRect.X + 78, (int)startRect.Y + 13, 28, hovered ? RenderPalette.IceWhite : RenderPalette.CryoCyan);
+    DrawMenuButton(startRect, "START", textOffsetX: 78, fontSize: 28, RenderPalette.CryoCyan, RenderPalette.NeonHotPink, pulse);
     Raylib.DrawText("CLICK START OR PRESS ENTER / SPACE", centerX - 144, (int)(startRect.Y + startRect.Height + 12f), 13, new Color(165, 190, 212, 210));
 
     // Controls & mechanics guide relocated from HUD onto the Title Cover
@@ -415,8 +418,41 @@ internal sealed class NeonRenderer : IDisposable
     Raylib.DrawText("Quickhack: Stun (2) / EMP (3)", col2X + 118, boxY + 68, 14, RenderPalette.IceWhite);
     Raylib.DrawText("F11 / Alt+Enter", col2X, boxY + 92, 14, RenderPalette.NeonHotPink);
     Raylib.DrawText("Toggle Fullscreen", col2X + 118, boxY + 92, 14, RenderPalette.IceWhite);
-    Raylib.DrawText("R", col2X, boxY + 116, 14, RenderPalette.NeonHotPink);
-    Raylib.DrawText("Restart Sector Run", col2X + 118, boxY + 116, 14, RenderPalette.IceWhite);
+    Raylib.DrawText("P / R", col2X, boxY + 116, 14, RenderPalette.NeonHotPink);
+    Raylib.DrawText("Pause / Restart Sector Run", col2X + 118, boxY + 116, 14, RenderPalette.IceWhite);
+  }
+
+  private static void DrawPauseOverlay(int w, int h, float clock)
+  {
+    Raylib.DrawRectangle(0, 0, w, h, new Color(4, 8, 16, 185));
+    int centerX = w / 2;
+    float pulse = 0.72f + (0.28f * MathF.Sin(clock * 4.5f));
+
+    Raylib.DrawText("SYSTEM PAUSED", centerX - 150, (h / 2) - 112, 36, RenderPalette.CryoCyan);
+    Raylib.DrawText("PRESS [P] TO RESUME  |  [R] TO RESTART", centerX - 152, (h / 2) - 66, 13, new Color(175, 200, 222, 220));
+
+    DrawMenuButton(GetPauseResumeBounds(w, h), "RESUME", textOffsetX: 68, fontSize: 24, RenderPalette.CryoCyan, RenderPalette.NeonHotPink, pulse);
+    DrawMenuButton(GetPauseRestartBounds(w, h), "RESTART", textOffsetX: 60, fontSize: 24, RenderPalette.SurgicalCrimson, RenderPalette.CyberGold, pulse);
+  }
+
+  private static void DrawMenuButton(
+      Rectangle rect,
+      string label,
+      int textOffsetX,
+      int fontSize,
+      Color accentNormal,
+      Color accentHover,
+      float pulse)
+  {
+    bool hovered = Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), rect);
+    Color borderCol = hovered ? accentHover : RenderPalette.WithAlpha(accentNormal, 0.90f * pulse);
+    Color fillCol = hovered ? new Color(34, 12, 38, 235) : new Color(8, 20, 34, 225);
+
+    Raylib.DrawRectangleRec(rect, fillCol);
+    Raylib.DrawRectangleLinesEx(rect, hovered ? 2.5f : 1.8f, borderCol);
+    Raylib.DrawRectangle((int)rect.X, (int)rect.Y, 5, (int)rect.Height, hovered ? accentHover : accentNormal);
+    int textY = (int)rect.Y + (((int)rect.Height - fontSize) / 2);
+    Raylib.DrawText(label, (int)rect.X + textOffsetX, textY, fontSize, hovered ? RenderPalette.IceWhite : accentNormal);
   }
 
   private static (float CamX, float CamY) ComputeCameraTarget(GameWorld world, int screenW, int screenH)
