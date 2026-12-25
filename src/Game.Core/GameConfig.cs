@@ -27,8 +27,8 @@ public static class GameConfig
   // Combat & Parry
   public const float SlashDuration = 0.16f;
   public const float SlashCooldown = 0.24f;
-  public const float SlashRangeX = 68f;
-  public const float SlashRangeY = 54f;
+  public const float SlashRangeX = 98f;
+  public const float SlashRangeY = 76f;
   public const float HitStopDuration = 0.055f;
 
   // Breach Time & Quickhacks

@@ -215,9 +215,9 @@ internal sealed class NeonRenderer : IDisposable
   private (Texture2D Texture, int FrameCount, float DrawHeight) ResolvePlayerSprite(PlayerAnimState state) =>
       state switch
       {
-        PlayerAnimState.Slash => (_runnerSlashTex, PlayerAnimator.SlashFrameCount, 74f),
-        PlayerAnimState.Idle or PlayerAnimState.WallSlide => (_runnerTex, 1, 68f),
-        _ => (_runnerRunTex, PlayerAnimator.RunFrameCount, 68f),
+        PlayerAnimState.Slash => (_runnerSlashTex, PlayerAnimator.SlashFrameCount, 87.5f),
+        PlayerAnimState.Idle or PlayerAnimState.WallSlide => (_runnerTex, 1, 80.5f),
+        _ => (_runnerRunTex, PlayerAnimator.RunFrameCount, 80.5f),
       };
 
   private static void DrawBreachTargeting(GameWorld world)

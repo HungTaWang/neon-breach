@@ -49,6 +49,15 @@ internal sealed class VfxRenderer : IDisposable
     public float MaxLife;
   }
 
+  private sealed class GroundPressureWave
+  {
+    public float X;
+    public float Y;
+    public int Facing;
+    public float Life;
+    public float MaxLife;
+  }
+
   private readonly record struct RainDrop(float X, float Y, float Speed, float Length);
 
   private readonly RainDrop[] _rain = new RainDrop[170];
@@ -58,6 +67,7 @@ internal sealed class VfxRenderer : IDisposable
   private readonly List<SparkParticle> _sparks = [];
   private readonly List<ShockwaveRing> _rings = [];
   private readonly List<SteamWisp> _steam = [];
+  private readonly List<GroundPressureWave> _groundWaves = [];
   private readonly Random _rng = new(2077);
 
   private readonly Texture2D _glowTex;
@@ -75,7 +85,6 @@ internal sealed class VfxRenderer : IDisposable
 
   private float _runDustTimer;
   private float _projectileSparkTimer;
-  private float _slashTangentSparkTimer;
   private float _steamEmitTimer;
   private float _parryFlareTimer;
   private Vector2 _parryFlarePos;
@@ -123,6 +132,19 @@ internal sealed class VfxRenderer : IDisposable
       int screenH)
   {
     float effectDt = dt * (world.Player.BreachActive ? 0.35f : 1f);
+
+    // Ground pressure wave & vapor displacement sweeping across rooftop when slashing near surface
+    foreach (var gw in _groundWaves)
+    {
+      float gt = 1f - (gw.Life / gw.MaxLife);
+      float gFade = 1f - gt;
+      float rx = 28f + (gt * 68f);
+      float ry = 5f + (gt * 9f);
+      Raylib.DrawEllipseLines((int)gw.X, (int)gw.Y - 2, rx, ry, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.65f * gFade));
+      Raylib.DrawEllipseLines((int)gw.X, (int)gw.Y - 2, rx * 0.72f, ry * 0.68f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.78f * gFade));
+      RenderPalette.DrawOpticalFlare(_flareTex, new Vector2(gw.X + (gw.Facing * gt * 18f), gw.Y - 1f), rx * 2.1f, 11f * gFade, 0f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.52f * gFade));
+      RenderPalette.DrawOpticalFlare(_flareTex, new Vector2(gw.X, gw.Y - 2f), rx * 1.4f, 6f * gFade, 0f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.35f * gFade));
+    }
 
     if (_parryFlareTimer > 0f)
     {
@@ -197,47 +219,6 @@ internal sealed class VfxRenderer : IDisposable
       }
     }
 
-    // Emit elongated high-speed tangential sparks off the active katana blade tip
-    if (pl.CurrentSlashArc is { } activeArc)
-    {
-      _slashTangentSparkTimer -= dt;
-      if (_slashTangentSparkTimer <= 0f)
-      {
-        _slashTangentSparkTimer = 0.018f;
-        float tSlash = 1f - Math.Clamp(pl.SlashTimer / GameConfig.SlashDuration, 0f, 1f);
-        float headRad = (-104f + (tSlash * 194f)) * MathF.PI / 180f;
-        float cx = pl.Bounds.CenterX + (activeArc.Facing * 8f);
-        float cy = pl.Bounds.CenterY - 2f;
-        float radius = 56f;
-
-        Vector2 radial = new(MathF.Cos(headRad) * activeArc.Facing, MathF.Sin(headRad));
-        Vector2 tangent = new(-MathF.Sin(headRad) * activeArc.Facing, MathF.Cos(headRad));
-        Vector2 tipPos = new(cx + (radial.X * radius), cy + (radial.Y * radius));
-
-        for (int s = 0; s < 2; s++)
-        {
-          float jitter = ((float)_rng.NextDouble() - 0.5f) * 0.25f;
-          float speed = 340f + ((float)_rng.NextDouble() * 190f);
-          Vector2 velDir = Vector2.Normalize(tangent + (radial * (0.20f + jitter)));
-          _sparks.Add(new SparkParticle
-          {
-            X = tipPos.X,
-            Y = tipPos.Y,
-            Vx = velDir.X * speed,
-            Vy = velDir.Y * speed,
-            Life = 0.13f,
-            MaxLife = 0.13f,
-            Size = 1.6f,
-            Color = (s == 0) ? RenderPalette.IceWhite : RenderPalette.CryoCyan,
-          });
-        }
-      }
-    }
-    else
-    {
-      _slashTangentSparkTimer = 0f;
-    }
-
     _projectileSparkTimer -= effectDt;
     if (_projectileSparkTimer <= 0f)
     {
@@ -289,7 +270,7 @@ internal sealed class VfxRenderer : IDisposable
           SpawnBurst(pl.Bounds.CenterX, pl.Bounds.CenterY, RenderPalette.CryoCyan, 14, 260f, 2.2f);
           break;
         case GameEventType.Slash:
-          SpawnSlashSparks(pl);
+          SpawnGroundPressureWave(world);
           break;
         case GameEventType.Parry:
           float px = pl.Bounds.CenterX + (pl.Facing * 32f);
@@ -337,6 +318,12 @@ internal sealed class VfxRenderer : IDisposable
       w.Radius += 14f * effectDt;
       w.Life -= effectDt;
       if (w.Life <= 0f) _steam.RemoveAt(i);
+    }
+
+    for (int i = _groundWaves.Count - 1; i >= 0; i--)
+    {
+      _groundWaves[i].Life -= effectDt;
+      if (_groundWaves[i].Life <= 0f) _groundWaves.RemoveAt(i);
     }
   }
 
@@ -402,28 +389,27 @@ internal sealed class VfxRenderer : IDisposable
 
   public void DrawKatanaGlowAndSlash(PlayerState pl, float clock, List<SceneLightZone> lightZones)
   {
-    // Subtle persistent glowing katana energy aura so the player's weapon stands out cleanly
-    Vector2 bladePos = new(pl.Bounds.CenterX + (pl.Facing * 20f), pl.Bounds.CenterY + 2f);
-    float bladeAngle = pl.Facing > 0 ? -14f : 194f;
+    // Subtle persistent glowing katana energy aura matching extended odachi blade
+    Vector2 bladePos = new(pl.Bounds.CenterX + (pl.Facing * 24f), pl.Bounds.CenterY + 1f);
+    float bladeAngle = pl.Facing > 0 ? -15f : 195f;
     float pulse = 0.80f + (0.20f * MathF.Sin(clock * 8f));
 
     Raylib.BeginBlendMode(BlendMode.Additive);
-    RenderPalette.DrawOpticalFlare(_flareTex, bladePos, 42f, 6f, bladeAngle, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.42f * pulse));
+    RenderPalette.DrawOpticalFlare(_flareTex, bladePos, 56f, 6.5f, bladeAngle, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.44f * pulse));
     Raylib.EndBlendMode();
 
-    lightZones.Add(new SceneLightZone(bladePos.X, bladePos.Y, pl.IsSlashing ? 160f : 110f, RenderPalette.CryoCyan));
+    lightZones.Add(new SceneLightZone(bladePos.X, bladePos.Y, pl.IsSlashing ? 185f : 115f, RenderPalette.CryoCyan));
 
     if (pl.CurrentSlashArc is not { } s) return;
 
     float t = 1f - Math.Clamp(pl.SlashTimer / GameConfig.SlashDuration, 0f, 1f);
-    float cx = pl.Bounds.CenterX + (s.Facing * 8f);
-    float cy = pl.Bounds.CenterY - 2f;
+    float cx = pl.Bounds.CenterX + (s.Facing * 6f);
+    float cy = pl.Bounds.CenterY - 4f;
 
-    float headDeg = -104f + (t * 194f);
-    float tailDeg = MathF.Max(-112f, headDeg - (112f * (1f - (t * 0.22f))));
-    float maxThick = 23f * (1f - (t * 0.26f));
-
-    const int segments = 20;
+    // Oversized 180°+ sweeping crescent (~206 deg arc wrapping dramatically across forward reach)
+    float headDeg = -132f + (t * 242f);
+    float tailDeg = MathF.Max(-146f, headDeg - (206f * (1f - (t * 0.16f))));
+    float maxThick = 38f * (1f - (t * 0.22f));
 
     Raylib.SetShaderValue(_slashShader, _locSlashProgress, t, ShaderUniformDataType.Float);
     Raylib.SetShaderValue(_slashShader, _locSlashTime, clock, ShaderUniformDataType.Float);
@@ -432,17 +418,57 @@ internal sealed class VfxRenderer : IDisposable
     Raylib.BeginShaderMode(_slashShader);
     Rlgl.SetTexture(_whiteTex.Id);
     Rlgl.Begin((int)DrawMode.Triangles);
-    Rlgl.Color4ub(255, 255, 255, 255);
 
-    Vector2 tipPos = new(cx, cy);
+    // Layer 5: Overlapping trailing shockwave ribbon shell slightly offset behind/outside main crescent
+    Rlgl.Color4ub(185, 220, 255, 130);
+    EmitSlashArcRibbon(cx, cy, s.Facing, tailDeg - 10f, headDeg - 8f, baseRadius: 50f, maxThick * 1.15f, segments: 24, out _);
+
+    // Layers 2-4: Primary multi-tier luminous plasma crescent, spectral dispersion & blinding white cutting core
+    Rlgl.Color4ub(255, 255, 255, 255);
+    Vector2 burstPeakPos = EmitSlashArcRibbon(cx, cy, s.Facing, tailDeg, headDeg, baseRadius: 46f, maxThick, segments: 28, out Vector2 tipPos);
+
+    Rlgl.End();
+    Rlgl.SetTexture(0);
+    Raylib.EndShaderMode();
+
+    // Optical forward refraction shockwave ripples ahead of main energy crescent
+    DrawForwardRefractionRipples(cx, cy, s.Facing, headDeg, t);
+
+    // Layer 1: Blinding white core & anamorphic starburst anchored on leading cutting peak
+    float flareFade = 1f - (t * 0.42f);
+    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 46f * flareFade, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.58f * flareFade));
+    RenderPalette.DrawOpticalGlow(_glowTex, burstPeakPos, 24f * flareFade, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.92f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 148f * flareFade, 13f * flareFade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.95f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 92f * flareFade, 7f * flareFade, 42f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.80f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 92f * flareFade, 7f * flareFade, -42f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.62f * flareFade));
+    RenderPalette.DrawOpticalFlare(_flareTex, burstPeakPos, 68f * flareFade, 6f * flareFade, 90f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.78f * flareFade));
+    RenderPalette.DrawOpticalGlow(_glowTex, tipPos, 10f * flareFade, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.65f * flareFade));
+
+    Raylib.EndBlendMode();
+  }
+
+  private static Vector2 EmitSlashArcRibbon(
+      float cx,
+      float cy,
+      int facing,
+      float tailDeg,
+      float headDeg,
+      float baseRadius,
+      float maxThick,
+      int segments,
+      out Vector2 tipPos)
+  {
+    Vector2 peakPos = new(cx, cy);
+    tipPos = peakPos;
+
     for (int i = 0; i < segments; i++)
     {
       float u0 = i / (float)segments;
       float u1 = (i + 1) / (float)segments;
 
-      // Asymmetric sharp crescent profile: narrow pointed tail (u=0), widest mid-front (u~0.66), needle-sharp tip (u=1)
-      float shape0 = MathF.Sin(MathF.PI * MathF.Pow(u0, 1.65f)) * (0.25f + (0.75f * MathF.Sqrt(u0)));
-      float shape1 = MathF.Sin(MathF.PI * MathF.Pow(u1, 1.65f)) * (0.25f + (0.75f * MathF.Sqrt(u1)));
+      // Broad 180°+ asymmetric crescent: sharp needle tail (u=0), full mid-front swell (u~0.64), needle tip (u=1)
+      float shape0 = MathF.Sin(MathF.PI * MathF.Pow(u0, 1.55f)) * (0.28f + (0.72f * MathF.Sqrt(u0)));
+      float shape1 = MathF.Sin(MathF.PI * MathF.Pow(u1, 1.55f)) * (0.28f + (0.72f * MathF.Sqrt(u1)));
 
       float thick0 = maxThick * shape0;
       float thick1 = maxThick * shape1;
@@ -450,11 +476,11 @@ internal sealed class VfxRenderer : IDisposable
       float a0 = ((tailDeg + (u0 * (headDeg - tailDeg))) * MathF.PI) / 180f;
       float a1 = ((tailDeg + (u1 * (headDeg - tailDeg))) * MathF.PI) / 180f;
 
-      float innerRadius0 = 40f + (u0 * 6f);
-      float innerRadius1 = 40f + (u1 * 6f);
+      float innerRadius0 = baseRadius + (u0 * 10f);
+      float innerRadius1 = baseRadius + (u1 * 10f);
 
-      Vector2 dir0 = new(MathF.Cos(a0) * s.Facing, MathF.Sin(a0));
-      Vector2 dir1 = new(MathF.Cos(a1) * s.Facing, MathF.Sin(a1));
+      Vector2 dir0 = new(MathF.Cos(a0) * facing, MathF.Sin(a0));
+      Vector2 dir1 = new(MathF.Cos(a1) * facing, MathF.Sin(a1));
 
       Vector2 inner0 = new(cx + (dir0.X * innerRadius0), cy + (dir0.Y * innerRadius0));
       Vector2 outer0 = new(cx + (dir0.X * (innerRadius0 + thick0)), cy + (dir0.Y * (innerRadius0 + thick0)));
@@ -462,19 +488,43 @@ internal sealed class VfxRenderer : IDisposable
       Vector2 outer1 = new(cx + (dir1.X * (innerRadius1 + thick1)), cy + (dir1.Y * (innerRadius1 + thick1)));
 
       EmitSlashQuad(inner0, outer0, outer1, inner1, u0, u1);
+
+      if (i == (int)(segments * 0.74f))
+      {
+        peakPos = outer1;
+      }
       tipPos = outer1;
     }
 
-    Rlgl.End();
-    Rlgl.SetTexture(0);
-    Raylib.EndShaderMode();
+    return peakPos;
+  }
 
-    // Small sharp directional tangential flare right at the blade tip (no chunky circular ball)
-    float headRad = headDeg * MathF.PI / 180f;
-    float tipAngleDeg = MathF.Atan2(MathF.Cos(headRad), -MathF.Sin(headRad) * s.Facing) * 180f / MathF.PI;
-    RenderPalette.DrawOpticalFlare(_flareTex, tipPos, 32f * (1f - (t * 0.35f)), 4.5f, tipAngleDeg, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.85f));
-    RenderPalette.DrawOpticalGlow(_glowTex, tipPos, 7.5f * (1f - (t * 0.45f)), RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.55f));
-    Raylib.EndBlendMode();
+  private static void DrawForwardRefractionRipples(float cx, float cy, int facing, float headDeg, float t)
+  {
+    float fade = 1f - Math.Clamp(t * 1.15f, 0f, 1f);
+    if (fade <= 0.02f) return;
+
+    const int rippleSegs = 10;
+    float arcStartDeg = headDeg - 74f;
+    float arcEndDeg = headDeg - 2f;
+
+    for (int ring = 0; ring < 2; ring++)
+    {
+      float radius = 92f + (ring * 13f) + (t * 16f);
+      float ringAlpha = (ring == 0 ? 0.42f : 0.24f) * fade;
+      Color ringCol = RenderPalette.WithAlpha(ring == 0 ? RenderPalette.CryoCyan : RenderPalette.IceWhite, ringAlpha);
+
+      for (int i = 0; i < rippleSegs; i++)
+      {
+        float u0 = i / (float)rippleSegs;
+        float u1 = (i + 1) / (float)rippleSegs;
+        float a0 = ((arcStartDeg + (u0 * (arcEndDeg - arcStartDeg))) * MathF.PI) / 180f;
+        float a1 = ((arcStartDeg + (u1 * (arcEndDeg - arcStartDeg))) * MathF.PI) / 180f;
+        Vector2 p0 = new(cx + (MathF.Cos(a0) * facing * radius), cy + (MathF.Sin(a0) * radius));
+        Vector2 p1 = new(cx + (MathF.Cos(a1) * facing * radius), cy + (MathF.Sin(a1) * radius));
+        Raylib.DrawLineEx(p0, p1, 2.0f * MathF.Sin(u1 * MathF.PI), ringCol);
+      }
+    }
   }
 
   private static void EmitSlashQuad(Vector2 inner0, Vector2 outer0, Vector2 outer1, Vector2 inner1, float u0, float u1)
@@ -613,6 +663,19 @@ internal sealed class VfxRenderer : IDisposable
       Raylib.DrawLineEx(p0, p1, s.Size * 0.65f, RenderPalette.WithAlpha(RenderPalette.IceWhite, fade * 0.88f));
     }
 
+    // Ground pressure wave & vapor displacement sweeping across rooftop when slashing near surface
+    foreach (var gw in _groundWaves)
+    {
+      float gt = 1f - (gw.Life / gw.MaxLife);
+      float gFade = 1f - gt;
+      float rx = 28f + (gt * 68f);
+      float ry = 5f + (gt * 9f);
+      Raylib.DrawEllipseLines((int)gw.X, (int)gw.Y - 2, rx, ry, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.65f * gFade));
+      Raylib.DrawEllipseLines((int)gw.X, (int)gw.Y - 2, rx * 0.72f, ry * 0.68f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.78f * gFade));
+      RenderPalette.DrawOpticalFlare(_flareTex, new Vector2(gw.X + (gw.Facing * gt * 18f), gw.Y - 1f), rx * 2.1f, 11f * gFade, 0f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.52f * gFade));
+      RenderPalette.DrawOpticalFlare(_flareTex, new Vector2(gw.X, gw.Y - 2f), rx * 1.4f, 6f * gFade, 0f, RenderPalette.WithAlpha(RenderPalette.NeonHotPink, 0.35f * gFade));
+    }
+
     if (_parryFlareTimer > 0f)
     {
       float f = _parryFlareTimer / 0.16f;
@@ -678,26 +741,39 @@ internal sealed class VfxRenderer : IDisposable
     s.MaxLife = s.Life;
   }
 
-  private void SpawnSlashSparks(PlayerState pl)
+  private void SpawnGroundPressureWave(GameWorld world)
   {
-    float sx = pl.Bounds.CenterX + (pl.Facing * 36f);
-    float sy = pl.Bounds.CenterY - 2f;
-    for (int i = 0; i < 14; i++)
+    var pl = world.Player;
+    foreach (var plat in world.Platforms)
     {
-      float spread = ((float)_rng.NextDouble() - 0.5f) * 2.0f;
-      float spd = 190f + (float)_rng.NextDouble() * 230f;
-      Color c = (i % 3 == 0) ? RenderPalette.IceWhite : RenderPalette.CryoCyan;
-      _sparks.Add(new SparkParticle
+      if (pl.Bounds.Right >= plat.X - 24f && pl.Bounds.Left <= plat.X + plat.Width + 24f &&
+          pl.Bounds.Bottom >= plat.Y - 64f && pl.Bounds.Bottom <= plat.Y + 8f)
       {
-        X = sx,
-        Y = sy + ((float)_rng.NextDouble() * 24f - 12f),
-        Vx = pl.Facing * MathF.Cos(spread) * spd,
-        Vy = MathF.Sin(spread) * spd,
-        Life = 0.18f + (float)_rng.NextDouble() * 0.14f,
-        MaxLife = 0.32f,
-        Size = 2.0f,
-        Color = c,
-      });
+        float waveX = Math.Clamp(pl.Bounds.CenterX + (pl.Facing * 44f), plat.X + 24f, plat.X + plat.Width - 24f);
+        _groundWaves.Add(new GroundPressureWave
+        {
+          X = waveX,
+          Y = plat.Y,
+          Facing = pl.Facing,
+          Life = 0.24f,
+          MaxLife = 0.24f,
+        });
+
+        // Subtle vapor mist parting outward along wet roof surface (no dot sparks)
+        for (int i = 0; i < 4; i++)
+        {
+          _steam.Add(new SteamWisp
+          {
+            X = waveX + ((i - 1.5f) * 14f),
+            Y = plat.Y - 3f,
+            Vy = -(14f + (i * 4f)),
+            Radius = 11f + (i * 2f),
+            Life = 0.55f,
+            MaxLife = 0.55f,
+          });
+        }
+        break;
+      }
     }
   }
 
