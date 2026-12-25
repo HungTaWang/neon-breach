@@ -315,14 +315,10 @@ internal sealed class NeonRenderer : IDisposable
       if ((dx * dx) + (dy * dy) > scanRadiusSq) continue;
 
       var r = d.Bounds;
+      Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.CyberGold);
       if (d == targetDrone)
       {
-        Raylib.DrawRectangleLines((int)r.X - 6, (int)r.Y - 6, (int)r.Width + 12, (int)r.Height + 12, RenderPalette.CyberGold);
         Raylib.DrawText("[1] SHORT CIRCUIT (2 RAM)", (int)r.X - 24, (int)r.Y - 26, 13, RenderPalette.CyberGold);
-      }
-      else
-      {
-        Raylib.DrawRectangleLines((int)r.X - 5, (int)r.Y - 5, (int)r.Width + 10, (int)r.Height + 10, RenderPalette.SurgicalCrimson);
       }
     }
 
@@ -333,7 +329,7 @@ internal sealed class NeonRenderer : IDisposable
       float dy = p.Y - py;
       if ((dx * dx) + (dy * dy) > scanRadiusSq) continue;
 
-      Raylib.DrawRectangleLines((int)p.X - 9, (int)p.Y - 9, 18, 18, RenderPalette.WarningOrange);
+      Raylib.DrawRectangleLines((int)p.X - 9, (int)p.Y - 9, 18, 18, RenderPalette.CyberGold);
     }
   }
 

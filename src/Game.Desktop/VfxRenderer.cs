@@ -510,29 +510,52 @@ internal sealed class VfxRenderer : IDisposable
   {
     Raylib.BeginBlendMode(BlendMode.Additive);
 
-    // 1. Subtle traveling sheen gliding smoothly from hilt to tip along the cutting edge
-    float sweepPhase = (clock * 0.62f) % 1.45f;
+    // 1. Continuous slender neon aura & sharp luminous filament hugging the katana cutting edge
+    const int segs = 6;
+    const float uStart = 0.08f;
+    float pulse = 0.5f + (0.5f * MathF.Sin(clock * 5.4f));
+    Vector2 prevPt = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, facingRight, uStart);
+    for (int i = 1; i <= segs; i++)
+    {
+      float u = uStart + ((1f - uStart) * (i / (float)segs));
+      float uMid = uStart + ((1f - uStart) * ((i - 0.5f) / segs));
+      Vector2 nextPt = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, facingRight, u);
+      Color segTint = SampleBladeRgbGradient(uMid);
+
+      // Soft outer halo (no hard widening of the blade itself)
+      Raylib.DrawLineEx(prevPt, nextPt, 11.5f, RenderPalette.WithAlpha(segTint, 0.14f + (0.04f * pulse)));
+      // Inner luminous sheath
+      Raylib.DrawLineEx(prevPt, nextPt, 4.4f, RenderPalette.WithAlpha(segTint, 0.30f + (0.08f * pulse)));
+      // Crisp slender glowing edge filament
+      Raylib.DrawLineEx(prevPt, nextPt, 1.5f, RenderPalette.WithAlpha(segTint, 0.64f + (0.14f * pulse)));
+
+      prevPt = nextPt;
+    }
+
+    // 2. Traveling sheen gliding smoothly from near the hilt to tip along the cutting edge
+    float sweepPhase = (clock * 0.68f) % 1.35f;
     if (sweepPhase <= 1f)
     {
+      float uSweep = 0.12f + (0.86f * sweepPhase);
       float fade = MathF.Sin(sweepPhase * MathF.PI);
-      Vector2 pos = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, facingRight, sweepPhase);
-      Color edgeTint = SampleBladeRgbGradient(sweepPhase);
-      DrawSparkleGlint(pos, size: 13f * (0.7f + (0.3f * fade)), alpha: 0.44f * fade, edgeTint, tiltDeg: facingRight ? -38f : 38f);
+      Vector2 pos = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, facingRight, uSweep);
+      Color edgeTint = SampleBladeRgbGradient(uSweep);
+      DrawSparkleGlint(pos, size: 15f * (0.75f + (0.25f * fade)), alpha: 0.58f * fade, edgeTint, tiltDeg: facingRight ? -38f : 38f);
     }
 
-    // 2. Gentle alternating micro-twinkles so the blade shimmers without excessive glare
-    float tw1 = MathF.Pow(0.5f + (0.5f * MathF.Sin(clock * 4.2f)), 4f);
-    if (tw1 > 0.08f)
+    // 3. Gentle alternating star-glints so the blade shimmers without excessive glare
+    float tw1 = MathF.Pow(0.5f + (0.5f * MathF.Sin(clock * 4.5f)), 2.2f);
+    if (tw1 > 0.10f)
     {
-      Vector2 p1 = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, facingRight, 0.34f);
-      DrawSparkleGlint(p1, size: 9.5f, alpha: 0.36f * tw1, SampleBladeRgbGradient(0.34f), tiltDeg: 0f);
+      Vector2 p1 = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, facingRight, 0.42f);
+      DrawSparkleGlint(p1, size: 11.5f, alpha: 0.48f * tw1, SampleBladeRgbGradient(0.42f), tiltDeg: 0f);
     }
 
-    float tw2 = MathF.Pow(0.5f + (0.5f * MathF.Sin((clock * 3.7f) + 2.1f)), 4f);
-    if (tw2 > 0.08f)
+    float tw2 = MathF.Pow(0.5f + (0.5f * MathF.Sin((clock * 3.9f) + 1.9f)), 2.2f);
+    if (tw2 > 0.10f)
     {
-      Vector2 p2 = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, facingRight, 0.82f);
-      DrawSparkleGlint(p2, size: 10.5f, alpha: 0.38f * tw2, SampleBladeRgbGradient(0.82f), tiltDeg: 22f);
+      Vector2 p2 = EvaluateBladeEdgePoint(animState, animFrame, spriteDst, facingRight, 0.86f);
+      DrawSparkleGlint(p2, size: 12.5f, alpha: 0.52f * tw2, SampleBladeRgbGradient(0.86f), tiltDeg: 22f);
     }
 
     Raylib.EndBlendMode();
