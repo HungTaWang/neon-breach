@@ -33,12 +33,13 @@ public static class SectorFactory
             new(2880f, 370f, 340f, 370f, PlatformKind.ExtractionPad),
         };
 
+    // Flush facade-mounted EMP relay transformers on skyscrapers (replacing floating signs)
     var signs = new List<NeonSign>
         {
-            new("Rose Bar", 580f, 335f, 145f, 46f, "#ff2a6d"),
-            new("SKETCH BOOK", 1045f, 130f, 165f, 46f, "#ff2a6d"),
-            new("HOTEL", 1500f, 300f, 120f, 44f, "#00f5d4"),
-            new("BAX VISION", 2480f, 185f, 175f, 48f, "#38bdf8"),
+            new("PWR-01", 605f, 488f, 92f, 34f, "#ff2a6d"),
+            new("CYB-02", 1035f, 408f, 96f, 34f, "#00f5d4"),
+            new("NET-03", 220f, 540f, 96f, 34f, "#38bdf8"),
+            new("BAX-04", 2480f, 478f, 96f, 34f, "#ff2a6d"),
         };
 
     // Mix grounded Corporate Troopers on rooftops with hovering VTOL Gunships overhead

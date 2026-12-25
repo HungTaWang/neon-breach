@@ -3,11 +3,12 @@ using Raylib_cs;
 
 namespace Game.Desktop;
 
-/// <summary>Renders the multi-layered corporate megacity backdrop, sweeping searchlights, distant hover traffic, and canyon mist.</summary>
+/// <summary>Renders the multi-layered corporate megacity backdrop, midground street billboards, sweeping searchlights, and canyon mist.</summary>
 internal sealed class CityBackdropRenderer
 {
   private readonly record struct Searchlight(float AnchorX, float Parallax, float BaseAngleDeg, float SweepAmpDeg, float Speed, float WidthRad, Color Color);
   private readonly record struct TrafficLane(float YRatio, float Parallax, float Speed, float Direction, int Count, Color Color);
+  private readonly record struct MidTower(float X, float Width, float Height, float Parallax, Color Accent, int SignStyle, bool HasPagodaRoof);
 
   private readonly Searchlight[] _searchlights =
   [
@@ -19,16 +20,28 @@ internal sealed class CityBackdropRenderer
 
   private readonly TrafficLane[] _trafficLanes =
   [
-    new(0.76f, 0.18f, 95f, 1f, 10, RenderPalette.NeonCyan),
-    new(0.79f, 0.18f, 112f, -1f, 11, RenderPalette.NeonCrimson),
-    new(0.84f, 0.24f, 148f, 1f, 8, RenderPalette.NeonAmber),
-    new(0.86f, 0.24f, 134f, -1f, 9, RenderPalette.ElectricBlue),
+    new(0.74f, 0.18f, 95f, 1f, 10, RenderPalette.NeonCyan),
+    new(0.77f, 0.18f, 112f, -1f, 11, RenderPalette.NeonCrimson),
+    new(0.83f, 0.24f, 148f, 1f, 8, RenderPalette.NeonAmber),
+    new(0.85f, 0.24f, 134f, -1f, 9, RenderPalette.ElectricBlue),
+  ];
+
+  private readonly MidTower[] _midTowers =
+  [
+    new(-40f, 118f, 340f, 0.26f, RenderPalette.NeonCrimson, 0, true),
+    new(190f, 142f, 290f, 0.30f, RenderPalette.NeonCyan, 1, false),
+    new(460f, 110f, 370f, 0.28f, RenderPalette.NeonAmber, 2, true),
+    new(740f, 156f, 310f, 0.32f, RenderPalette.ElectricBlue, 0, false),
+    new(1040f, 128f, 385f, 0.27f, RenderPalette.NeonMagenta, 1, true),
+    new(1310f, 148f, 325f, 0.31f, RenderPalette.NeonCyan, 2, false),
+    new(1580f, 132f, 360f, 0.29f, RenderPalette.LanternRed, 0, true),
   ];
 
   public void Draw(Texture2D backdropTex, float camX, float camY, int screenW, int screenH, float clock, bool breachActive)
   {
     DrawSeamlessPanorama(backdropTex, camX, camY, screenW, screenH, breachActive);
     DrawSweepingSearchlights(camX, screenW, screenH, clock);
+    DrawMidgroundStreetSkyline(camX, screenW, screenH, clock);
     DrawDistantHoverTraffic(camX, screenW, screenH, clock);
     DrawCatenaryCablesAndMist(camX, screenW, screenH, clock, breachActive);
   }
@@ -57,14 +70,89 @@ internal sealed class CityBackdropRenderer
       Raylib.DrawTexturePro(tex, src, dst, Vector2.Zero, 0f, tint);
     }
 
-    // Subtle atmospheric dusk veil so foreground silhouettes, projectiles & katana slashes stay ultra legible
     Raylib.DrawRectangleGradientV(
         0,
         0,
         screenW,
         screenH,
-        new Color(4, 9, 18, 42),
-        new Color(6, 16, 28, 92));
+        new Color(4, 9, 18, 46),
+        new Color(6, 16, 28, 98));
+  }
+
+  private void DrawMidgroundStreetSkyline(float camX, int screenW, int screenH, float clock)
+  {
+    float wrapSpan = Math.Max(screenW + 420f, 1840f);
+
+    foreach (var t in _midTowers)
+    {
+      float sx = (((t.X - (camX * t.Parallax)) % wrapSpan) + wrapSpan) % wrapSpan - 180f;
+      if (sx + t.Width < -60f || sx > screenW + 80f) continue;
+
+      float sy = screenH - t.Height;
+
+      // Misty atmospheric silhouette skyscraper set deep behind playable foreground
+      Raylib.DrawRectangleGradientV(
+          (int)sx,
+          (int)sy,
+          (int)t.Width,
+          (int)t.Height,
+          new Color(10, 17, 29, 175),
+          new Color(6, 11, 20, 215));
+
+      // Subtle vertical rim highlight & spire antenna
+      Raylib.DrawRectangle((int)sx, (int)sy, 2, (int)t.Height, RenderPalette.WithAlpha(t.Accent, 0.24f));
+      Raylib.DrawLineEx(
+          new Vector2(sx + (t.Width * 0.5f), sy),
+          new Vector2(sx + (t.Width * 0.5f), sy - 38f),
+          1.5f,
+          new Color(22, 34, 52, 185));
+
+      if (t.HasPagodaRoof)
+      {
+        // Curved neo-Japanese tier eave silhouette on midground tower top
+        Vector2 eaveL = new(sx - 14f, sy + 6f);
+        Vector2 eaveR = new(sx + t.Width + 14f, sy + 6f);
+        Vector2 roofL = new(sx + 10f, sy - 10f);
+        Vector2 roofR = new(sx + t.Width - 10f, sy - 10f);
+        RenderPalette.DrawSoftQuad(eaveL, eaveR, roofR, roofL, new Color(11, 16, 26, 210));
+        Raylib.DrawCircleV(new Vector2(sx - 8f, sy + 13f), 3.5f, RenderPalette.WithAlpha(RenderPalette.LanternRed, 0.72f));
+        Raylib.DrawCircleV(new Vector2(sx + t.Width + 8f, sy + 13f), 3.5f, RenderPalette.WithAlpha(RenderPalette.LanternRed, 0.72f));
+      }
+
+      // Faint broken bands of distant lit office rooms (never uniform pixel grids)
+      for (float fy = sy + 28f; fy < screenH - 50f; fy += 24f)
+      {
+        int seed = (int)(t.X + fy);
+        if ((seed % 3) == 0) continue;
+        float bx = sx + 12f + ((seed * 17) % Math.Max(12, (int)(t.Width * 0.45f)));
+        float bw = 18f + ((seed * 13) % 34f);
+        if (bx + bw < sx + t.Width - 8f)
+        {
+          Color winColor = (seed % 5 == 0) ? RenderPalette.NeonAmber : RenderPalette.ElectricBlue;
+          Raylib.DrawRectangle((int)bx, (int)fy, (int)bw, 5, RenderPalette.WithAlpha(winColor, 0.17f));
+        }
+      }
+
+      // Vertical hanging midground neon signboard jutting from tower side
+      float signX = sx + t.Width - 14f;
+      float signY = sy + 48f;
+      float signW = 24f;
+      float signH = 82f;
+      float flicker = MathF.Sin((clock * 9f) + t.X) > -0.82f ? 1f : 0.35f;
+
+      Raylib.DrawRectangle((int)signX, (int)signY, (int)signW, (int)signH, new Color(8, 12, 22, 200));
+      Raylib.DrawRectangleLines((int)signX, (int)signY, (int)signW, (int)signH, RenderPalette.WithAlpha(t.Accent, 0.58f * flicker));
+
+      Raylib.BeginBlendMode(BlendMode.Additive);
+      Raylib.DrawRectangle((int)signX - 4, (int)signY - 4, (int)signW + 8, (int)signH + 8, RenderPalette.WithAlpha(t.Accent, 0.08f * flicker));
+      for (int g = 0; g < 4; g++)
+      {
+        float gy = signY + 10f + (g * 17f);
+        Raylib.DrawLineEx(new Vector2(signX + 5f, gy), new Vector2(signX + signW - 5f, gy), 2f, RenderPalette.WithAlpha(t.Accent, 0.65f * flicker));
+        Raylib.DrawLineEx(new Vector2(signX + (signW * 0.5f), gy - 4f), new Vector2(signX + (signW * 0.5f), gy + 7f), 1.8f, RenderPalette.WithAlpha(Color.White, 0.45f * flicker));
+      }
+      Raylib.EndBlendMode();
+    }
   }
 
   private void DrawSweepingSearchlights(float camX, int screenW, int screenH, float clock)
@@ -130,7 +218,6 @@ internal sealed class CityBackdropRenderer
 
   private static void DrawCatenaryCablesAndMist(float camX, int screenW, int screenH, float clock, bool breachActive)
   {
-    // Sagging dark silhouette power cables crossing mid-background canyon
     Color cableColor = new(8, 13, 22, 195);
     float span = 620f;
     float shift = -(camX * 0.22f) % span;
@@ -138,11 +225,10 @@ internal sealed class CityBackdropRenderer
     {
       Vector2 p0 = new(x, screenH * 0.22f);
       Vector2 p1 = new(x + span, screenH * 0.26f);
-      Vector2 mid = new(x + (span * 0.5f), screenH * 0.34f + MathF.Sin(clock * 1.1f + x) * 2.5f);
+      Vector2 mid = new(x + (span * 0.5f), screenH * 0.34f + (MathF.Sin(clock * 1.1f + x) * 2.5f));
       Raylib.DrawSplineSegmentBezierQuadratic(p0, mid, p1, 1.8f, cableColor);
     }
 
-    // Layered drifting canyon fog rising from the lower abyss
     Color mistColor = breachActive ? new Color(0, 62, 78, 95) : new Color(10, 28, 42, 95);
     Raylib.DrawRectangleGradientV(
         0,
