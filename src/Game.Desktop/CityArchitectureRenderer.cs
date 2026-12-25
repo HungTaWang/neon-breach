@@ -179,7 +179,7 @@ internal static class CityArchitectureRenderer
     }
   }
 
-  /// <summary>Layer L7: Grounded steel industrial breaker nodes for EMP quickhacks (no loud neon signboard boxes cluttering buildings).</summary>
+  /// <summary>Layer L7: Renders EMP overload shockwaves without drawing any signboard boxes on building facades.</summary>
   public static void DrawCorporateSignageAndNodes(
       GameWorld world,
       float clock,
@@ -187,31 +187,15 @@ internal static class CityArchitectureRenderer
       Texture2D flareTex,
       List<SceneLightZone> lightZones)
   {
+    _ = clock;
+    _ = lightZones;
+
     foreach (var sign in world.Signs)
     {
-      var r = sign.Bounds;
-      var accent = RenderPalette.ParseHex(sign.AccentHex);
-
-      // Industrial steel junction cabinet mounted flush onto concrete wall
-      Raylib.DrawRectangle((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, new Color(22, 27, 34, 248));
-      Raylib.DrawRectangleLines((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, new Color(46, 54, 66, 220));
-      Raylib.DrawRectangle((int)r.X + 4, (int)r.Y + 4, 4, (int)r.Height - 8, new Color(14, 18, 24, 255));
-
-      if (sign.Overloaded)
+      if (sign.Overloaded && sign.FlashTimer > 0f)
       {
-        DrawOverloadedNode(r, sign.FlashTimer, clock, glowTex, flareTex);
-        continue;
+        DrawOverloadedNode(sign.Bounds, sign.FlashTimer, glowTex, flareTex);
       }
-
-      // Subtle industrial pilot LED (only brightens prominently when Breach targeting highlights it)
-      float pulse = 0.65f + (0.35f * MathF.Sin((clock * 4.0f) + r.X));
-      Raylib.BeginBlendMode(BlendMode.Additive);
-      RenderPalette.DrawOpticalGlow(glowTex, new Vector2(r.X + 14f, r.CenterY), 9f, RenderPalette.WithAlpha(accent, 0.35f * pulse));
-      Raylib.EndBlendMode();
-      Raylib.DrawCircleV(new Vector2(r.X + 14f, r.CenterY), 2.5f, RenderPalette.WithAlpha(accent, 0.85f));
-      Raylib.DrawText(sign.Label, (int)r.X + 24, (int)r.Y + 11, 11, new Color(152, 168, 184, 210));
-
-      lightZones.Add(new SceneLightZone(r.CenterX, r.CenterY, 95f, accent));
     }
   }
 
@@ -521,27 +505,16 @@ internal static class CityArchitectureRenderer
     Raylib.EndBlendMode();
   }
 
-  private static void DrawOverloadedNode(RectF r, float flashTimer, float clock, Texture2D glowTex, Texture2D flareTex)
+  private static void DrawOverloadedNode(RectF r, float flashTimer, Texture2D glowTex, Texture2D flareTex)
   {
-    Raylib.DrawRectangle((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, new Color(10, 14, 20, 235));
-    Raylib.DrawRectangleLines((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, new Color(46, 54, 66, 175));
+    float t = 1f - Math.Clamp(flashTimer / 0.45f, 0f, 1f);
+    float radius = 26f + (GameConfig.OverloadExplosionRadius * 0.92f * t);
+    float fade = 1f - t;
 
-    if (MathF.Sin(clock * 48f) > 0.72f)
-    {
-      Raylib.DrawText("OFFLINE", (int)r.X + 18, (int)r.Y + 10, 11, new Color(105, 120, 136, 175));
-    }
-
-    if (flashTimer > 0f)
-    {
-      float t = 1f - Math.Clamp(flashTimer / 0.45f, 0f, 1f);
-      float radius = 26f + (GameConfig.OverloadExplosionRadius * 0.92f * t);
-      float fade = 1f - t;
-
-      Raylib.BeginBlendMode(BlendMode.Additive);
-      RenderPalette.DrawOpticalGlow(glowTex, new Vector2(r.CenterX, r.CenterY), radius * 0.55f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.75f * fade));
-      RenderPalette.DrawOpticalFlare(flareTex, new Vector2(r.CenterX, r.CenterY), radius * 1.8f, 22f * fade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.90f * fade));
-      Raylib.DrawCircleLines((int)r.CenterX, (int)r.CenterY, radius, RenderPalette.WithAlpha(RenderPalette.CryoCyan, fade * 0.85f));
-      Raylib.EndBlendMode();
-    }
+    Raylib.BeginBlendMode(BlendMode.Additive);
+    RenderPalette.DrawOpticalGlow(glowTex, new Vector2(r.CenterX, r.CenterY), radius * 0.55f, RenderPalette.WithAlpha(RenderPalette.CryoCyan, 0.75f * fade));
+    RenderPalette.DrawOpticalFlare(flareTex, new Vector2(r.CenterX, r.CenterY), radius * 1.8f, 22f * fade, 0f, RenderPalette.WithAlpha(RenderPalette.IceWhite, 0.90f * fade));
+    Raylib.DrawCircleLines((int)r.CenterX, (int)r.CenterY, radius, RenderPalette.WithAlpha(RenderPalette.CryoCyan, fade * 0.85f));
+    Raylib.EndBlendMode();
   }
 }
