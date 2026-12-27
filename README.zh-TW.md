@@ -146,7 +146,7 @@ neon-breach/
 |---|---|
 | 程式語言與執行環境 | C# 13、.NET 10（`net10.0`） |
 | 圖形、視窗與音效 | `Raylib-cs` `8.1.0`、OpenGL GLSL 330 Shader、44.1 kHz 即時 PCM 合成 |
-| 測試與品質控管 | `xunit` `2.9.3`、`Microsoft.NET.Test.Sdk` `17.14.1`、`coverlet.collector` `6.0.4`、`dotnet format`、`TreatWarningsAsErrors` |
+| 測試與品質控管 | `xunit` `2.9.3`、`xunit.runner.visualstudio` `4.0.2`、`Microsoft.NET.Test.Sdk` `18.13.0`、`coverlet.collector` `10.1.1`、`dotnet format`、`TreatWarningsAsErrors` |
 | CI / CD 與自動化 | GitHub Actions（`ci.yml`、`release.yml`）、Dependabot、Lefthook + Commitlint |
 
 ## 開發指令

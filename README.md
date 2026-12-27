@@ -147,7 +147,7 @@ neon-breach/
 |---|---|
 | Language & Runtime | C# 13, .NET 10 (`net10.0`) |
 | Rendering, Window & Audio | `Raylib-cs` `8.1.0`, OpenGL GLSL 330 shaders, procedural 44.1 kHz PCM |
-| Test Suite & Quality | `xunit` `2.9.3`, `Microsoft.NET.Test.Sdk` `17.14.1`, `coverlet.collector` `6.0.4`, `dotnet format`, `TreatWarningsAsErrors` |
+| Test Suite & Quality | `xunit` `2.9.3`, `xunit.runner.visualstudio` `4.0.2`, `Microsoft.NET.Test.Sdk` `18.13.0`, `coverlet.collector` `10.1.1`, `dotnet format`, `TreatWarningsAsErrors` |
 | CI / CD & Tooling | GitHub Actions (`ci.yml`, `release.yml`), Dependabot, Lefthook + Commitlint |
 
 ## Development
