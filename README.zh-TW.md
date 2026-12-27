@@ -25,9 +25,10 @@
   </p>
 </div>
 
+![NEON BREACH 標題封面與操作導覽](docs/screenshot-title.png)
+
 ![NEON BREACH 實戰戰鬥畫面](docs/screenshot-gameplay.png)
 
-![NEON BREACH 標題封面與操作導覽](docs/screenshot-title.png)
 
 ## 遊戲特點與軟體工程亮點
 

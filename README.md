@@ -25,9 +25,11 @@
   </p>
 </div>
 
+![NEON BREACH Title Screen](docs/screenshot-title.png)
+
+
 ![NEON BREACH Gameplay](docs/screenshot-gameplay.png)
 
-![NEON BREACH Title Screen](docs/screenshot-title.png)
 
 ## Features & Engineering Highlights
 
